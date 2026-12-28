@@ -57,7 +57,10 @@ class Sentiment {
 		$saved = (array) get_option( self::OPTION, array() );
 		return array(
 			'base_url' => untrailingslashit( defined( 'TUTORLMS_ANALYTICS_SENTIMENT_URL' ) ? (string) TUTORLMS_ANALYTICS_SENTIMENT_URL : (string) ( $saved['base_url'] ?? '' ) ),
-			'api_key'  => defined( 'TUTORLMS_ANALYTICS_SENTIMENT_KEY' ) ? (string) TUTORLMS_ANALYTICS_SENTIMENT_KEY : (string) ( $saved['api_key'] ?? '' ),
+			// A key from wp-config.php is only used with a URL from wp-config.php, never with one typed in wp-admin.
+			'api_key'  => defined( 'TUTORLMS_ANALYTICS_SENTIMENT_KEY' )
+				? ( defined( 'TUTORLMS_ANALYTICS_SENTIMENT_URL' ) ? (string) TUTORLMS_ANALYTICS_SENTIMENT_KEY : '' )
+				: (string) ( $saved['api_key'] ?? '' ),
 		);
 	}
 
@@ -72,7 +75,13 @@ class Sentiment {
 	 */
 	public static function clean_text( string $text ): string {
 		$text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' );
-		$text = (string) preg_replace( array( '/\S+@\S+/u', '#https?://\S+#iu', '/[\d๐-๙](?:[\s-]?[\d๐-๙]){5,}/u' ), ' ', $text );
+		// Invisible characters could split a number. No NFKC here: it rewrites the Thai vowel "ำ" and changes what the model reads.
+		$text = (string) preg_replace( '/\p{Cf}/u', '', $text );
+		$text = (string) preg_replace(
+			array( '/\S+[@＠]\S+/u', '#(?:https?://|www\.)\S+#iu', '#(?:[a-z0-9-]+\.)+[a-z]{2,}/\S*#iu', '#[(+]?\p{Nd}(?:[\s\p{Pd}.()/]{0,3}\p{Nd}){5,}#u' ),
+			' ',
+			$text
+		);
 		$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
 		return preg_match( '/\p{L}/u', $text ) ? mb_substr( $text, 0, self::MAX_CHARS ) : '';
 	}

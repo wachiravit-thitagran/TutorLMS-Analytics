@@ -64,13 +64,15 @@ class Sentiment_Settings {
 		} elseif ( ! $allowed || isset( $parts['user'] ) || isset( $parts['query'] ) || isset( $parts['fragment'] ) ) {
 			add_settings_error( Sentiment::OPTION, 'base_url', __( 'API Base URL ต้องขึ้นต้นด้วย https:// และไม่มี ? หรือ # ระบบยังใช้ค่าเดิม', 'tutorlms-analytics' ) );
 		} else {
-			$new_url = esc_url_raw( $url );
-			// A saved key belongs to the server it was entered for: never send it to another one.
-			if ( $new_url !== $clean['base_url'] && '' !== $clean['base_url'] && '' !== $clean['api_key'] && '' === trim( (string) ( $input['api_key'] ?? '' ) ) ) {
-				$clean['api_key'] = '';
+			$clean['base_url'] = esc_url_raw( $url );
+		}
+
+		// A saved key belongs to the server it was entered for: any URL change, clearing included, drops it.
+		if ( '' !== $clean['api_key'] && (string) ( $saved['base_url'] ?? '' ) !== $clean['base_url'] ) {
+			$clean['api_key'] = '';
+			if ( '' === trim( (string) ( $input['api_key'] ?? '' ) ) ) {
 				add_settings_error( Sentiment::OPTION, 'api_key', __( 'เปลี่ยน API Base URL แล้ว กรุณาใส่ API Key ใหม่', 'tutorlms-analytics' ), 'warning' );
 			}
-			$clean['base_url'] = $new_url;
 		}
 
 		// The page never prints the key, so an empty field means "keep it".
@@ -81,7 +83,7 @@ class Sentiment_Settings {
 			if ( preg_match( '/^[\x21-\x7E]{1,512}$/', $key ) ) {
 				$clean['api_key'] = $key;
 			} else {
-				add_settings_error( Sentiment::OPTION, 'api_key', __( 'API Key มีอักขระที่ใช้ไม่ได้ ระบบยังใช้ค่าเดิม', 'tutorlms-analytics' ) );
+				add_settings_error( Sentiment::OPTION, 'api_key', __( 'API Key มีอักขระที่ใช้ไม่ได้ จึงไม่ได้บันทึก', 'tutorlms-analytics' ) );
 			}
 		}
 		return $clean;

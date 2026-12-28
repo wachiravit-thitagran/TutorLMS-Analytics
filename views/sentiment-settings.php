@@ -46,7 +46,9 @@ $option = \TutorLMS_Analytics\Sentiment::OPTION;
 					<input type="password" class="regular-text" id="tla-sentiment-key" name="<?php echo esc_attr( $option ); ?>[api_key]" value="" autocomplete="new-password" aria-describedby="tla-sentiment-key-help" <?php disabled( $key_locked ); ?>>
 					<p class="description" id="tla-sentiment-key-help">
 						<?php
-						if ( $key_locked ) {
+						if ( $key_locked && ! $url_locked ) {
+							esc_html_e( 'พบ API Key ใน wp-config.php แต่ไม่มี TUTORLMS_ANALYTICS_SENTIMENT_URL ต้องกำหนดทั้งสองค่าคู่กัน ระบบจึงยังไม่ใช้ key นี้', 'tutorlms-analytics' );
+						} elseif ( $key_locked ) {
 							esc_html_e( 'กำหนดไว้ใน wp-config.php', 'tutorlms-analytics' );
 						} elseif ( '' !== $config['api_key'] ) {
 							esc_html_e( 'บันทึก API Key ไว้แล้ว เว้นว่างไว้ถ้าไม่ต้องการเปลี่ยน', 'tutorlms-analytics' );

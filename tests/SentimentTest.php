@@ -51,6 +51,13 @@ final class SentimentTest extends TestCase {
 			'thai digits' => array( 'ดี ๖๕๑๐๑๑๐๐๐๑', 'ดี' ),
 			'phone'       => array( 'โทร 081-234-5678 ค่ะ', 'โทร ค่ะ' ),
 			'email, link' => array( 'ถาม a.b@example.com หรือ https://example.com/x?id=1', 'ถาม หรือ' ),
+			'dotted'      => array( 'โทร 081.234.5678 ค่ะ', 'โทร ค่ะ' ),
+			'brackets'    => array( 'โทร (081) 234 - 5678 ค่ะ', 'โทร ค่ะ' ),
+			'en dash'     => array( 'โทร 081–234–5678 ค่ะ', 'โทร ค่ะ' ),
+			'full width'  => array( 'รหัส ６５１０１１０００１ ค่ะ', 'รหัส ค่ะ' ),
+			'zero width'  => array( "รหัส 651\u{200B}011\u{200B}0001 ค่ะ", 'รหัส ค่ะ' ),
+			'bare links'  => array( 'ดู www.example.com และ example.com/me ครับ', 'ดู และ ครับ' ),
+			'scores kept' => array( 'ให้ 4.5/5 จำเนื้อหาได้ 100%', 'ให้ 4.5/5 จำเนื้อหาได้ 100%' ),
 			'short digit' => array( 'ให้ 10 คะแนน', 'ให้ 10 คะแนน' ),
 			'dash'        => array( '-', '' ),
 			'emoji'       => array( '👍', '' ),
@@ -184,6 +191,25 @@ final class SentimentTest extends TestCase {
 	public function test_saved_key_is_never_sent_to_a_new_server(): void {
 		$clean = ( new Sentiment_Settings() )->sanitize( array( 'base_url' => 'https://other.example.test', 'api_key' => '' ) );
 		$this->assertSame( '', $clean['api_key'] );
+	}
+
+	public function test_url_change_drops_the_saved_key_whatever_else_is_sent(): void {
+		$settings = new Sentiment_Settings();
+		$this->assertSame( '', $settings->sanitize( array( 'base_url' => '', 'api_key' => '' ) )['api_key'], 'Clearing the URL first must not keep the key.' );
+		$this->assertSame( '', $settings->sanitize( array( 'base_url' => 'https://other.example.test', 'api_key' => "a\r\nb" ) )['api_key'], 'An invalid new key must not fall back to the old one.' );
+		$this->assertSame( 'new-key', $settings->sanitize( array( 'base_url' => 'https://other.example.test', 'api_key' => 'new-key' ) )['api_key'] );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_key_constant_is_not_used_with_a_url_from_the_database(): void {
+		define( 'TUTORLMS_ANALYTICS_SENTIMENT_KEY', 'constant-key' );
+		$this->assertSame( '', Sentiment::config()['api_key'] );
+		$this->assertFalse( Sentiment::is_configured() );
+		define( 'TUTORLMS_ANALYTICS_SENTIMENT_URL', 'https://api.example.test/sentiment' );
+		$this->assertSame( 'constant-key', Sentiment::config()['api_key'] );
 	}
 
 	public function test_key_can_be_deleted_and_header_injection_is_refused(): void {
