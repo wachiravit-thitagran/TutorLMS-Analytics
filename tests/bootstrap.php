@@ -46,6 +46,7 @@ if ( ! function_exists( 'plugin_dir_url' ) ) {
 class Mock_WPDB {
 	public $posts = 'wp_posts';
 	public $comments = 'wp_comments';
+	public $commentmeta = 'wp_commentmeta';
 	public $postmeta = 'wp_postmeta';
 	public $prefix = 'wp_';
 	public $mock_results = array();
@@ -485,6 +486,28 @@ if ( ! function_exists( 'wp_remote_get' ) ) {
 		);
 
 		return $GLOBALS['mock_http_response'] ?? new WP_Error( 'http_request_failed', 'No mock HTTP response set.' );
+	}
+}
+if ( ! function_exists( 'wp_remote_post' ) ) {
+	function wp_remote_post( $url, $args = array() ) {
+		return wp_remote_get( $url, $args );
+	}
+}
+if ( ! function_exists( 'update_comment_meta' ) ) {
+	function update_comment_meta( $comment_id, $key, $value ) {
+		$GLOBALS['mock_comment_meta'][ $comment_id ][ $key ] = $value;
+		return true;
+	}
+}
+if ( ! function_exists( 'delete_metadata' ) ) {
+	function delete_metadata( $type, $id, $key, $value = '', $all = false ) {
+		$GLOBALS['mock_comment_meta'] = array();
+		return true;
+	}
+}
+if ( ! function_exists( 'add_settings_error' ) ) {
+	function add_settings_error( $setting, $code, $message, $type = 'error' ) {
+		$GLOBALS['mock_settings_errors'][] = $code;
 	}
 }
 if ( ! function_exists( 'wp_remote_retrieve_response_code' ) ) {

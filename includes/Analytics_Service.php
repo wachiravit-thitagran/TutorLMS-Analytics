@@ -14,10 +14,10 @@ namespace TutorLMS_Analytics;
 class Analytics_Service {
 
 	/** Sections available on the store-wide dashboard. */
-	public const GLOBAL_SECTIONS = array( 'overview', 'courses', 'monetization', 'community' );
+	public const GLOBAL_SECTIONS = array( 'overview', 'courses', 'sentiment', 'monetization', 'community' );
 
 	/** Sections available on a single-course dashboard. */
-	public const COURSE_SECTIONS = array( 'insights', 'teaching', 'content', 'assessment', 'community', 'learners', 'action' );
+	public const COURSE_SECTIONS = array( 'insights', 'teaching', 'sentiment', 'content', 'assessment', 'community', 'learners', 'action' );
 
 	public function is_valid_section( int $course_id, string $section ): bool {
 		$valid = $course_id > 0 ? self::COURSE_SECTIONS : self::GLOBAL_SECTIONS;
@@ -59,6 +59,8 @@ class Analytics_Service {
 				return $this->community_section( $course_id, $range );
 			case 'insights':
 				return $this->insights_section( $course_id, $range );
+			case 'sentiment':
+				return ( new Sentiment() )->get_summary( $course_id );
 			case 'teaching':
 				return $this->teaching_section( $course_id, $range );
 			case 'content':

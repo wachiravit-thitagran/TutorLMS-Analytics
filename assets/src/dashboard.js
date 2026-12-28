@@ -480,6 +480,79 @@
 		] );
 	};
 
+	renderers.sentiment = function ( d ) {
+		var names = { pos: 'บวก', neu: 'กลาง', neg: 'ลบ' }, colors = { pos: C.green, neu: C.grey, neg: C.red };
+		var keys = [ 'pos', 'neu', 'neg' ], counts = d.counts || {}, hasData = objHasValues( counts );
+		renderKpis( 'tla-sentiment-kpis', d.kpis, [
+			{ key: 'positive', label: 'ข้อความเชิงบวก' },
+			{ key: 'negative', label: 'ข้อความเชิงลบ' },
+			{ key: 'analysed', label: 'รีวิวที่วิเคราะห์แล้ว' },
+			{ key: 'pending', label: 'รอวิเคราะห์' }
+		] );
+
+		// Stacked pos/neu/neg bars; groups is { label: { pos, neu, neg } }.
+		function stacked( groups, suffix ) {
+			var labels = Object.keys( groups );
+			return {
+				type: 'bar',
+				data: {
+					labels: labels.map( function ( l ) { return l + suffix; } ),
+					datasets: keys.map( function ( k ) {
+						return { label: names[ k ], data: labels.map( function ( l ) { return groups[ l ][ k ]; } ), backgroundColor: colors[ k ], borderColor: '#fff', borderWidth: 1 };
+					} )
+				},
+				options: baseOptions( { scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } } )
+			};
+		}
+		draw( 'chart-sentiment', hasData, function () {
+			var c = barSeries( 'จำนวนรีวิว', keys.map( function ( k ) { return names[ k ]; } ), keys.map( function ( k ) { return counts[ k ]; } ), keys.map( function ( k ) { return colors[ k ]; } ) );
+			c.options.scales = { y: { beginAtZero: true, ticks: { precision: 0 } } };
+			return c;
+		} );
+		draw( 'chart-sentiment-month', hasData, function () { return stacked( d.by_month, '' ); } );
+		draw( 'chart-sentiment-star', hasData, function () { return stacked( d.by_star, '★' ); } );
+
+		var courseHost = document.getElementById( 'tla-sentiment-courses' );
+		if ( courseHost ) {
+			dataTable( courseHost, {
+				rows: d.courses || [],
+				searchKeys: [ 'title' ],
+				searchPlaceholder: 'ค้นหาคอร์ส',
+				columns: [
+					{ key: 'title', label: 'คอร์สเรียน', sortable: true, render: function ( r ) { return el( 'a', { class: 'tla-link', href: courseUrl( r.id ), text: r.title } ); } },
+					{ key: 'analysed', label: 'วิเคราะห์แล้ว', sortable: true, align: 'right', render: function ( r ) { return fmtInt( r.analysed ); } },
+					{ key: 'pos_pct', label: 'บวก %', sortable: true, align: 'right', render: function ( r ) { return r.analysed ? fmtPct( r.pos_pct ) : '—'; } },
+					{ key: 'neg_pct', label: 'ลบ %', sortable: true, align: 'right', render: function ( r ) { return r.analysed ? fmtPct( r.neg_pct ) : '—'; } },
+					{ key: 'pending', label: 'รอวิเคราะห์', sortable: true, align: 'right', render: function ( r ) { return fmtInt( r.pending ); } }
+				]
+			} );
+		}
+
+		var host = document.getElementById( 'tla-sentiment-reviews' ), filter = document.getElementById( 'tla-sentiment-filter' );
+		if ( ! host || ! filter ) { return; }
+		// Review text comes from learners: always rendered as a text node, never as HTML.
+		function textCell( key ) { return function ( r ) { return el( 'span', { text: r[ key ] } ); }; }
+		filter.onchange = function () {
+			var f = filter.value;
+			dataTable( host, {
+				rows: ( d.reviews || [] ).filter( function ( r ) {
+					return f === 'all' || ( f === 'attention' ? r.attention : ( f === 'pending' ? ! r.label : r.label === f ) );
+				} ),
+				searchKeys: [ 'text', 'course' ],
+				searchPlaceholder: 'ค้นหาในรีวิว',
+				columns: [ { key: 'text', label: 'ข้อความ', render: textCell( 'text' ) } ].concat(
+					courseHost ? [ { key: 'course', label: 'คอร์สเรียน', sortable: true, render: textCell( 'course' ) } ] : [],
+					[
+						{ key: 'rating', label: 'ดาว', sortable: true, align: 'right', render: function ( r ) { return ( Number( r.rating ) || 0 ) + '★'; } },
+						{ key: 'label', label: 'ความรู้สึก', sortable: true, render: function ( r ) { return names[ r.label ] || 'รอวิเคราะห์'; } },
+						{ key: 'date', label: 'วันที่', sortable: true, render: textCell( 'date' ) }
+					]
+				)
+			} );
+		};
+		filter.onchange();
+	};
+
 	renderers.content = function ( d ) {
 		var gaps = d.content_gaps || {}, time = d.time_analytics || {};
 		rankedList( 'tla-dropoff', gaps.highest_dropoff_lessons || [], function ( r ) { return { title: r.title, meta: '-' + r.drop_pct + '% (' + r.drop_count + ' คน)' }; }, 'ข้อมูลไม่เพียงพอ' );

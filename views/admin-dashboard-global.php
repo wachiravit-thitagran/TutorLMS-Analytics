@@ -19,6 +19,7 @@ require_once TUTORLMS_ANALYTICS_DIR . 'views/partials/helpers.php';
 $tabs = array(
 	'overview'     => __( 'ภาพรวม', 'tutorlms-analytics' ),
 	'courses'      => __( 'ประสิทธิภาพคอร์ส', 'tutorlms-analytics' ),
+	'sentiment'    => __( 'Sentiment Analysis', 'tutorlms-analytics' ),
 	'monetization' => __( 'รายได้และการขาย', 'tutorlms-analytics' ),
 	'community'    => __( 'คุณภาพและการมีส่วนร่วม', 'tutorlms-analytics' ),
 );
@@ -93,6 +94,8 @@ $tabs = array(
 			</div>
 		</div>
 	</section>
+
+	<?php require TUTORLMS_ANALYTICS_DIR . 'views/partials/sentiment-panel.php'; ?>
 
 	<!-- Monetization -->
 	<section id="panel-monetization" role="tabpanel" aria-labelledby="tab-monetization" tabindex="0" hidden>

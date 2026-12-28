@@ -1,0 +1,280 @@
+<?php
+declare(strict_types=1);
+
+namespace TutorLMS_Analytics;
+
+/**
+ * Sentiment of course reviews, from our own inference API.
+ *
+ * A review being sent, edited or approved queues a background run, and an hourly run
+ * catches whatever that missed. WP-Cron sends text that has no stored result yet; the dashboard only
+ * reads stored results, so it stays fast and keeps working when the API is down.
+ * Only the text is sent: no name, user ID or course.
+ */
+class Sentiment {
+
+	public const OPTION    = 'tutorlms_analytics_sentiment';
+	public const STATUS    = 'tutorlms_analytics_sentiment_status';
+	public const CRON_HOOK = 'tutorlms_analytics_sentiment_run';
+	public const META_KEY  = '_tla_sentiment';
+
+	public const SAMPLE    = 'อาหารอร่อยมาก บริการดีเยี่ยม'; // Synthetic text for the connection test.
+
+	private const LABELS      = array( 'pos', 'neu', 'neg' );
+	private const MAX_CHARS   = 5000; // The API rejects longer text.
+	private const MAX_LISTED  = 500;  // Newest reviews sent to the dashboard table.
+	private const MAX_SECONDS = 20;   // Per run; the next run continues where this one stopped.
+
+	public function register(): void {
+		add_action( self::CRON_HOOK, array( $this, 'run' ) );
+		if ( self::is_configured() && ! wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_event( time() + 60, 'hourly', self::CRON_HOOK );
+		}
+		// Tutor LMS 4.2.5 fires "before" for new and edited reviews, but "after" only for new ones.
+		foreach ( array( 'tutor_before_rating_placed', 'tutor_after_rating_placed', 'tutor_course_review_approved' ) as $event ) {
+			add_action( $event, array( $this, 'queue' ) );
+		}
+	}
+
+	/**
+	 * Run in the background a few seconds from now, so the learner never waits for the API.
+	 * The argument keeps this apart from the hourly event: WordPress drops a single event
+	 * that duplicates one due within 10 minutes.
+	 */
+	public function queue(): void {
+		if ( self::is_configured() ) {
+			wp_schedule_single_event( time() + 5, self::CRON_HOOK, array( 'review' ) );
+		}
+	}
+
+	/**
+	 * Connection settings. Constants in wp-config.php win over the settings page,
+	 * so the key can be kept out of the database.
+	 *
+	 * @return array{base_url:string,api_key:string}
+	 */
+	public static function config(): array {
+		$saved = (array) get_option( self::OPTION, array() );
+		return array(
+			'base_url' => untrailingslashit( defined( 'TUTORLMS_ANALYTICS_SENTIMENT_URL' ) ? (string) TUTORLMS_ANALYTICS_SENTIMENT_URL : (string) ( $saved['base_url'] ?? '' ) ),
+			'api_key'  => defined( 'TUTORLMS_ANALYTICS_SENTIMENT_KEY' ) ? (string) TUTORLMS_ANALYTICS_SENTIMENT_KEY : (string) ( $saved['api_key'] ?? '' ),
+		);
+	}
+
+	public static function is_configured(): bool {
+		$config = self::config();
+		return '' !== $config['base_url'] && '' !== $config['api_key'];
+	}
+
+	/**
+	 * What may leave the site: plain text without emails, links and long numbers
+	 * (student ID, citizen ID, phone). Returns '' when no letters are left, e.g. "-".
+	 */
+	public static function clean_text( string $text ): string {
+		$text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' );
+		$text = (string) preg_replace( array( '/\S+@\S+/u', '#https?://\S+#iu', '/[\d๐-๙](?:[\s-]?[\d๐-๙]){5,}/u' ), ' ', $text );
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+		return preg_match( '/\p{L}/u', $text ) ? mb_substr( $text, 0, self::MAX_CHARS ) : '';
+	}
+
+	/**
+	 * Ask the API about one text.
+	 *
+	 * @return array{label:string,score:float}|\WP_Error Error messages never contain the text or the key.
+	 */
+	public function predict( string $text ) {
+		$config   = self::config();
+		$response = wp_remote_post(
+			$config['base_url'] . '/v1/sentiment-analysis',
+			array(
+				'timeout'     => 10,
+				'redirection' => 0, // Never forward the key to another address.
+				'headers'     => array(
+					'apikey'       => $config['api_key'],
+					'Content-Type' => 'application/json',
+				),
+				'body'        => (string) wp_json_encode( array( 'text' => $text ) ),
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return new \WP_Error( 'sentiment_unreachable', __( 'เชื่อมต่อ Sentiment API ไม่ได้', 'tutorlms-analytics' ) );
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( 401 === $code || 403 === $code ) {
+			return new \WP_Error( 'sentiment_denied', __( 'Sentiment API ปฏิเสธการเข้าถึง ตรวจสอบ API Key และ IP ที่อนุญาต', 'tutorlms-analytics' ) );
+		}
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( 200 !== $code || ! is_array( $body ) || ! in_array( $body['label'] ?? null, self::LABELS, true ) || ! is_numeric( $body['score'] ?? null ) ) {
+			/* translators: %d: HTTP status code. */
+			return new \WP_Error( 'sentiment_bad_response', sprintf( __( 'Sentiment API ตอบกลับไม่ถูกต้อง (HTTP %d) ตรวจสอบ API Base URL', 'tutorlms-analytics' ), $code ) );
+		}
+		return array( 'label' => $body['label'], 'score' => (float) $body['score'] );
+	}
+
+	/**
+	 * Analyse reviews that are new or were edited since the last run.
+	 */
+	public function run(): void {
+		if ( ! self::is_configured() ) {
+			return;
+		}
+		$started = time();
+		$done    = 0;
+		$error   = '';
+		foreach ( $this->reviews() as $review ) {
+			if ( '' === $review['text'] || null !== $review['label'] ) {
+				continue;
+			}
+			if ( time() - $started >= self::MAX_SECONDS ) {
+				break;
+			}
+			$result = $this->predict( $review['text'] );
+			if ( is_wp_error( $result ) ) {
+				$error = $result->get_error_message();
+				break; // Down or misconfigured: the rest would fail too. The next run retries.
+			}
+			update_comment_meta( $review['id'], self::META_KEY, $result + array( 'hash' => md5( $review['text'] ) ) );
+			++$done;
+		}
+		update_option( self::STATUS, array( 'time' => time(), 'done' => $done, 'error' => $error ), false );
+		if ( $done > 0 ) {
+			Stats_Cache::flush();
+		}
+	}
+
+	/**
+	 * Analyse every review again, for use after the API changed its model.
+	 *
+	 * @return \WP_Error|null Error when the API does not answer; the old results are then kept.
+	 */
+	public function run_all() {
+		$test = $this->predict( self::SAMPLE );
+		if ( is_wp_error( $test ) ) {
+			return $test;
+		}
+		delete_metadata( 'comment', 0, self::META_KEY, '', true );
+		$this->run();
+		return null;
+	}
+
+	/**
+	 * Everything the dashboard shows, for one course or (0) for all of them.
+	 * Covers all reviews, not the selected date range.
+	 */
+	public function get_summary( int $course_id = 0 ): array {
+		$empty   = array( 'pos' => 0, 'neu' => 0, 'neg' => 0 );
+		$counts  = $empty;
+		$pending = 0;
+		$no_text = 0;
+		$stars   = array_fill( 1, 5, $empty );
+		$months  = array();
+		for ( $i = 11; $i >= 0; $i-- ) {
+			$months[ gmdate( 'Y-m', (int) strtotime( gmdate( 'Y-m-01' ) . " -{$i} months" ) ) ] = $empty;
+		}
+		$courses = array();
+		$list    = array();
+
+		foreach ( $this->reviews( $course_id ) as $review ) {
+			$id = $review['course_id'];
+			if ( ! isset( $courses[ $id ] ) ) {
+				$courses[ $id ] = array( 'id' => $id, 'title' => html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' ), 'pending' => 0 ) + $empty;
+			}
+			if ( '' === $review['text'] ) {
+				++$no_text;
+				continue;
+			}
+			$label = $review['label'];
+			if ( null === $label ) {
+				++$pending;
+				++$courses[ $id ]['pending'];
+			} else {
+				++$counts[ $label ];
+				++$courses[ $id ][ $label ];
+				++$stars[ max( 1, min( 5, (int) round( $review['rating'] ) ) ) ][ $label ];
+				$month = substr( $review['date'], 0, 7 );
+				if ( isset( $months[ $month ] ) ) {
+					++$months[ $month ][ $label ];
+				}
+			}
+			if ( count( $list ) < self::MAX_LISTED ) {
+				$list[] = array(
+					'text'      => mb_strlen( $review['text'] ) > 300 ? mb_substr( $review['text'], 0, 300 ) . '…' : $review['text'],
+					'course'    => $courses[ $id ]['title'],
+					'rating'    => $review['rating'],
+					'label'     => $label,
+					'date'      => substr( $review['date'], 0, 10 ),
+					'attention' => 'neg' === $label || $review['rating'] <= 3,
+				);
+			}
+		}
+
+		$analysed = array_sum( $counts );
+		foreach ( $courses as $id => $course ) {
+			$total                      = $course['pos'] + $course['neu'] + $course['neg'];
+			$courses[ $id ]['analysed'] = $total;
+			$courses[ $id ]['pos_pct']  = $total > 0 ? round( $course['pos'] / $total * 100, 1 ) : 0.0;
+			$courses[ $id ]['neg_pct']  = $total > 0 ? round( $course['neg'] / $total * 100, 1 ) : 0.0;
+		}
+
+		return array(
+			'configured' => self::is_configured(),
+			'counts'     => $counts,
+			'pending'    => $pending,
+			'no_text'    => $no_text,
+			'kpis'       => array(
+				'positive' => array( 'value' => $analysed > 0 ? $counts['pos'] / $analysed * 100 : 0, 'format' => 'pct' ),
+				'negative' => array( 'value' => $analysed > 0 ? $counts['neg'] / $analysed * 100 : 0, 'format' => 'pct' ),
+				'analysed' => array( 'value' => $analysed, 'format' => 'number' ),
+				'pending'  => array( 'value' => $pending, 'format' => 'number' ),
+			),
+			'by_star'    => $stars,
+			'by_month'   => $months,
+			'courses'    => array_values( $courses ),
+			'reviews'    => $list,
+		);
+	}
+
+	/**
+	 * Approved reviews, newest first, with the stored label (null = not analysed, or edited since).
+	 *
+	 * ponytail: reads every review in one query; add a LIMIT and paging past a few thousand reviews.
+	 *
+	 * @return array<int,array{id:int,course_id:int,date:string,text:string,rating:float,label:?string}>
+	 */
+	private function reviews( int $course_id = 0 ): array {
+		global $wpdb;
+
+		$where = "c.comment_type = 'tutor_course_rating' AND c.comment_approved IN ('approved', '1')";
+		if ( $course_id > 0 ) {
+			$where .= $wpdb->prepare( ' AND c.comment_post_ID = %d', $course_id );
+		}
+		$rows = $wpdb->get_results(
+			"SELECT c.comment_ID AS id, c.comment_post_ID AS course_id, c.comment_date AS date, c.comment_content AS content, MAX(r.meta_value) AS rating, MAX(s.meta_value) AS sentiment
+			FROM {$wpdb->comments} c
+			INNER JOIN {$wpdb->commentmeta} r ON r.comment_id = c.comment_ID AND r.meta_key = 'tutor_rating'
+			LEFT JOIN {$wpdb->commentmeta} s ON s.comment_id = c.comment_ID AND s.meta_key = '" . self::META_KEY . "'
+			WHERE {$where}
+			GROUP BY c.comment_ID, c.comment_post_ID, c.comment_date, c.comment_content
+			ORDER BY c.comment_ID DESC",
+			ARRAY_A
+		);
+
+		$reviews = array();
+		foreach ( (array) $rows as $row ) {
+			$text   = self::clean_text( (string) $row['content'] );
+			$stored = maybe_unserialize( $row['sentiment'] );
+			$fresh  = is_array( $stored ) && md5( $text ) === ( $stored['hash'] ?? '' ) && in_array( $stored['label'] ?? null, self::LABELS, true );
+
+			$reviews[] = array(
+				'id'        => (int) $row['id'],
+				'course_id' => (int) $row['course_id'],
+				'date'      => (string) $row['date'],
+				'text'      => $text,
+				'rating'    => (float) $row['rating'],
+				'label'     => $fresh ? $stored['label'] : null,
+			);
+		}
+		return $reviews;
+	}
+}

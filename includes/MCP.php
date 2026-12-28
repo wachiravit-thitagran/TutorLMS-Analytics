@@ -61,7 +61,12 @@ final class MCP {
 			}
 		}
 
-		return self::rest_data( rest_do_request( $request ) );
+		$data = self::rest_data( rest_do_request( $request ) );
+		if ( is_array( $data ) && 'sentiment' === ( $data['section'] ?? '' ) ) {
+			// Review text stays inside the site: this tool's output goes to an AI client.
+			unset( $data['data']['reviews'] );
+		}
+		return $data;
 	}
 
 	private static function rest_data( $response ) {

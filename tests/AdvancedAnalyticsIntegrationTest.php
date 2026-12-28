@@ -182,7 +182,7 @@ class AdvancedAnalyticsIntegrationTest extends TestCase {
 		$this->assertStringContainsString( 'role="tabpanel"', $html );
 
 		// All seven consolidated sections present as tabs + panels.
-		foreach ( array( 'insights', 'teaching', 'content', 'assessment', 'community', 'learners', 'action' ) as $section ) {
+		foreach ( array( 'insights', 'teaching', 'sentiment', 'content', 'assessment', 'community', 'learners', 'action' ) as $section ) {
 			$this->assertStringContainsString( 'data-section="' . $section . '"', $html );
 			$this->assertStringContainsString( 'id="panel-' . $section . '"', $html );
 		}
@@ -208,7 +208,7 @@ class AdvancedAnalyticsIntegrationTest extends TestCase {
 		require TUTORLMS_ANALYTICS_DIR . 'views/admin-dashboard-global.php';
 		$html = ob_get_clean();
 
-		foreach ( array( 'overview', 'courses', 'monetization', 'community' ) as $section ) {
+		foreach ( array( 'overview', 'courses', 'sentiment', 'monetization', 'community' ) as $section ) {
 			$this->assertStringContainsString( 'data-section="' . $section . '"', $html );
 		}
 		$this->assertStringContainsString( 'TutorLMSAnalyticsInitial', $html );

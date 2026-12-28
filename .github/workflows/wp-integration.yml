@@ -112,3 +112,15 @@ jobs:
         run: |
           cd /tmp/wordpress
           wp eval-file "$GITHUB_WORKSPACE/tests/wp-integration-comprehensive.php" --allow-root
+
+      - name: Sentiment Analysis Tests
+        run: |
+          cd /tmp/wordpress
+          wp eval-file "$GITHUB_WORKSPACE/tests/wp-integration-sentiment.php" --allow-root
+
+      - name: Sentiment Analysis Tests with Tutor LMS active
+        if: matrix.wp-version == 'latest' && matrix.php-version == '8.3'
+        run: |
+          cd /tmp/wordpress
+          wp plugin install tutor --activate --allow-root
+          wp eval-file "$GITHUB_WORKSPACE/tests/wp-integration-sentiment.php" --allow-root

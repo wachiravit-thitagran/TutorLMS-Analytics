@@ -79,6 +79,8 @@ function init() {
 	( new REST_API() )->register();
 	MCP::register();
 	( new Export_Handler() )->register();
+	( new Sentiment() )->register();
+	( new Sentiment_Settings() )->register();
 
 	// Invalidate cached stats when the underlying data changes so the dashboard
 	// stays fresh without waiting for the transient TTL.
@@ -141,6 +143,14 @@ function activate_plugin() {
 	Database::create_tables();
 	// Drop any stale cached payloads from a previous version on (re)activation.
 	Stats_Cache::flush();
+}
+
+/**
+ * Plugin deactivation hook.
+ */
+register_deactivation_hook( __FILE__, __NAMESPACE__ . '\\deactivate_plugin' );
+function deactivate_plugin() {
+	wp_unschedule_hook( Sentiment::CRON_HOOK ); // Every event, whatever its arguments.
 }
 
 /**

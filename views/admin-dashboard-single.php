@@ -20,6 +20,7 @@ require_once TUTORLMS_ANALYTICS_DIR . 'views/partials/helpers.php';
 $tabs = array(
 	'insights'   => __( 'ภาพรวมการเรียนรู้', 'tutorlms-analytics' ),
 	'teaching'   => __( 'ประสิทธิผลการสอน', 'tutorlms-analytics' ),
+	'sentiment'  => __( 'Sentiment Analysis', 'tutorlms-analytics' ),
 	'content'    => __( 'เนื้อหาและจุดปรับปรุง', 'tutorlms-analytics' ),
 	'assessment' => __( 'การประเมินผล', 'tutorlms-analytics' ),
 	'community'  => __( 'การมีส่วนร่วม', 'tutorlms-analytics' ),
@@ -106,6 +107,8 @@ $tabs = array(
 			</div>
 		</div>
 	</section>
+
+	<?php require TUTORLMS_ANALYTICS_DIR . 'views/partials/sentiment-panel.php'; ?>
 
 	<!-- Content & gaps -->
 	<section id="panel-content" role="tabpanel" aria-labelledby="tab-content" tabindex="0" hidden>

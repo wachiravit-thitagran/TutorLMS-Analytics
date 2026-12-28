@@ -51,3 +51,18 @@ jobs:
         run: composer install --no-interaction --prefer-dist
       - name: Run PHPUnit
         run: composer test
+
+  assets:
+    name: Dashboard assets match their source
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tracker tests
+        run: node --test tests/tracker.test.cjs
+      - name: Rebuild and compare
+        run: |
+          bin/build-assets.sh
+          git diff --exit-code -- assets/dist
