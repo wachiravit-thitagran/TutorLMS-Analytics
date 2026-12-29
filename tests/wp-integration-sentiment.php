@@ -168,7 +168,7 @@ $check( 3 === count( $llm_requests() ) && false !== strpos( $llm_requests()[2], 
 $check( isset( $sentiment->get_summary( 0 )['keywords'][0] ), 'The all-courses view has groups.' );
 Stats_Cache::flush();
 $mcp = \TutorLMS_Analytics\MCP::get_section( array( 'section' => 'sentiment', 'course_id' => $course ) );
-$check( isset( $mcp['data']['counts'] ) && ! isset( $mcp['data']['reviews'] ), 'The MCP tool returns counts without review text.' );
+$check( isset( $mcp['data']['counts'] ) && ! isset( $mcp['data']['reviews'] ) && false === strpos( (string) wp_json_encode( $mcp, JSON_UNESCAPED_UNICODE ), 'ความเร็วของระบบ' ), 'The MCP tool returns counts without review text or LLM group names.' );
 wp_set_current_user( 0 );
 $check( rest_do_request( $request )->get_status() >= 401, 'Visitors are refused.' );
 wp_set_current_user( $admin );
