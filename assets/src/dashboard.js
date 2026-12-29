@@ -855,8 +855,10 @@
 			} );
 			if ( setFocus ) { tab.focus(); }
 			var section = tab.dataset.section;
-			// Persist last tab.
-			try { window.localStorage.setItem( 'tla_tab_' + ( cfg.courseId || 0 ), section ); } catch ( e ) {}
+			// Keep the tab in the URL: a reload or a new date range stays here, while the menu opens the first tab.
+			var u = new URL( window.location.href );
+			u.searchParams.set( 'tab', section );
+			window.history.replaceState( window.history.state, '', u.toString() );
 			loadSection( section, false );
 		}
 
@@ -874,10 +876,9 @@
 			} );
 		} );
 
-		// Choose initial tab: stored → server initial → first.
-		var stored;
-		try { stored = window.localStorage.getItem( 'tla_tab_' + ( cfg.courseId || 0 ) ); } catch ( e ) {}
-		var initialTab = tabs.filter( function ( x ) { return x.dataset.section === stored; } )[ 0 ]
+		// Choose initial tab: URL → server initial → first.
+		var requested = new URL( window.location.href ).searchParams.get( 'tab' );
+		var initialTab = tabs.filter( function ( x ) { return x.dataset.section === requested; } )[ 0 ]
 			|| tabs.filter( function ( x ) { return x.dataset.initial === '1'; } )[ 0 ]
 			|| tabs[ 0 ];
 		activate( initialTab, false );
@@ -888,7 +889,10 @@
 	function initDateRange() {
 		var form = document.getElementById( 'tla-range-form' );
 		if ( ! form ) { return; }
-		form.addEventListener( 'submit', function () { /* native GET submit reloads with from/to */ } );
+		// Native GET submit reloads with from/to and drops the rest of the query, so send the tab along.
+		form.addEventListener( 'submit', function () {
+			form.appendChild( el( 'input', { type: 'hidden', name: 'tab', value: new URL( window.location.href ).searchParams.get( 'tab' ) || '' } ) );
+		} );
 
 		var presets = form.querySelectorAll( '[data-preset]' );
 		Array.prototype.forEach.call( presets, function ( btn ) {
