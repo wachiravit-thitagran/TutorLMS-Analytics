@@ -21,7 +21,7 @@ $option = \TutorLMS_Analytics\Sentiment::OPTION;
 ?>
 <div class="wrap">
 	<h1><?php esc_html_e( 'ตั้งค่า Sentiment API', 'tutorlms-analytics' ); ?></h1>
-	<p><?php esc_html_e( 'ใช้วิเคราะห์ว่ารีวิวคอร์สเป็นบวก กลาง หรือลบ ระบบส่งเฉพาะข้อความรีวิว ไม่ส่งชื่อผู้เรียน และตัดอีเมล ลิงก์ และเลขยาวออกก่อนส่ง', 'tutorlms-analytics' ); ?></p>
+	<p><?php esc_html_e( 'ใช้วิเคราะห์ว่ารีวิวคอร์สเป็นเชิงบวก เชิงลบ หรือทั่วไป ระบบส่งเฉพาะข้อความรีวิว ไม่ส่งชื่อผู้เรียน และตัดอีเมล ลิงก์ และเลขยาวออกก่อนส่ง', 'tutorlms-analytics' ); ?></p>
 
 	<?php settings_errors(); ?>
 	<?php if ( is_array( $message ) ) : ?>

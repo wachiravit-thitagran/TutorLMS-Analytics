@@ -50,6 +50,11 @@
 .tla-tab:hover { color: var(--tla-text); }
 .tla-tab[aria-selected="true"] { color: var(--tla-blue); border-bottom-color: var(--tla-blue); }
 .tla-tab:focus-visible { outline: 2px solid var(--tla-blue); outline-offset: -2px; border-radius: 6px; }
+.tla-filter-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--tla-border); margin-bottom: 16px; }
+.tla-filter-tabs button { white-space: nowrap; border: 0; background: none; padding: 10px 12px; font: inherit; font-weight: 500; color: var(--tla-muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.tla-filter-tabs button:hover { color: var(--tla-text); }
+.tla-filter-tabs button[aria-pressed="true"] { color: var(--tla-blue); border-bottom-color: var(--tla-blue); }
+.tla-filter-tabs button:focus-visible { outline: 2px solid var(--tla-blue); outline-offset: -2px; border-radius: 6px; }
 .tla-tab-badge { background: #fde8e0; color: var(--tla-red); border-radius: 999px; font-size: 0.7rem; padding: 1px 7px; }
 
 /* ---- layout grids ---- */

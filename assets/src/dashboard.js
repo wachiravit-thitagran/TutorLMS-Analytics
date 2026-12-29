@@ -481,7 +481,7 @@
 	};
 
 	renderers.sentiment = function ( d ) {
-		var names = { pos: 'บวก', neu: 'กลาง', neg: 'ลบ' }, colors = { pos: C.green, neu: C.grey, neg: C.red };
+		var names = { pos: 'เชิงบวก', neu: 'ทั่วไป', neg: 'เชิงลบ' }, colors = { pos: C.green, neu: C.grey, neg: C.red };
 		var keys = [ 'pos', 'neu', 'neg' ], counts = d.counts || {}, hasData = objHasValues( counts );
 		renderKpis( 'tla-sentiment-kpis', d.kpis, [
 			{ key: 'positive', label: 'ข้อความเชิงบวก' },
@@ -521,8 +521,8 @@
 				columns: [
 					{ key: 'title', label: 'คอร์สเรียน', sortable: true, render: function ( r ) { return el( 'a', { class: 'tla-link', href: courseUrl( r.id ), text: r.title } ); } },
 					{ key: 'analysed', label: 'วิเคราะห์แล้ว', sortable: true, align: 'right', render: function ( r ) { return fmtInt( r.analysed ); } },
-					{ key: 'pos_pct', label: 'บวก %', sortable: true, align: 'right', render: function ( r ) { return r.analysed ? fmtPct( r.pos_pct ) : '—'; } },
-					{ key: 'neg_pct', label: 'ลบ %', sortable: true, align: 'right', render: function ( r ) { return r.analysed ? fmtPct( r.neg_pct ) : '—'; } },
+					{ key: 'pos_pct', label: 'เชิงบวก %', sortable: true, align: 'right', render: function ( r ) { return r.analysed ? fmtPct( r.pos_pct ) : '—'; } },
+					{ key: 'neg_pct', label: 'เชิงลบ %', sortable: true, align: 'right', render: function ( r ) { return r.analysed ? fmtPct( r.neg_pct ) : '—'; } },
 					{ key: 'pending', label: 'รอวิเคราะห์', sortable: true, align: 'right', render: function ( r ) { return fmtInt( r.pending ); } }
 				]
 			} );
@@ -532,12 +532,15 @@
 		if ( ! host || ! filter ) { return; }
 		// Review text comes from learners: always rendered as a text node, never as HTML.
 		function textCell( key ) { return function ( r ) { return el( 'span', { text: r[ key ] } ); }; }
-		filter.onchange = function () {
-			var f = filter.value;
+		function rowsFor( f ) {
+			return ( d.reviews || [] ).filter( function ( r ) {
+				return f === 'all' || ( f === 'attention' ? r.attention : ( f === 'pending' ? ! r.label : r.label === f ) );
+			} );
+		}
+		function show( f ) {
+			Array.prototype.forEach.call( filter.children, function ( b ) { b.setAttribute( 'aria-pressed', String( b.getAttribute( 'data-filter' ) === f ) ); } );
 			dataTable( host, {
-				rows: ( d.reviews || [] ).filter( function ( r ) {
-					return f === 'all' || ( f === 'attention' ? r.attention : ( f === 'pending' ? ! r.label : r.label === f ) );
-				} ),
+				rows: rowsFor( f ),
 				searchKeys: [ 'text', 'course' ],
 				searchPlaceholder: 'ค้นหาในรีวิว',
 				columns: [ { key: 'text', label: 'ข้อความ', render: textCell( 'text' ) } ].concat(
@@ -549,8 +552,14 @@
 					]
 				)
 			} );
-		};
-		filter.onchange();
+		}
+		clear( filter );
+		[ [ 'all', 'ทั้งหมด' ], [ 'pos', names.pos ], [ 'neg', names.neg ], [ 'neu', names.neu ], [ 'attention', 'ควรดู' ], [ 'pending', 'รอวิเคราะห์' ] ].forEach( function ( o ) {
+			var n = rowsFor( o[0] ).length;
+			if ( o[0] === 'pending' && ! n ) { return; }
+			filter.appendChild( el( 'button', { type: 'button', 'data-filter': o[0], text: o[1] + ' (' + fmtInt( n ) + ')', onclick: function () { show( o[0] ); } } ) );
+		} );
+		show( 'all' );
 	};
 
 	renderers.content = function ( d ) {

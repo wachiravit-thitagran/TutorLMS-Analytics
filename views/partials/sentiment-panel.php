@@ -40,15 +40,8 @@ $tla_sentiment_status = (array) get_option( \TutorLMS_Analytics\Sentiment::STATU
 						<h3 class="tla-card-title"><?php esc_html_e( 'ข้อความรีวิว', 'tutorlms-analytics' ); ?></h3>
 						<p class="tla-card-desc"><?php esc_html_e( '"ควรดู" คือข้อความเป็นลบ หรือให้ไม่เกิน 3 ดาว', 'tutorlms-analytics' ); ?></p>
 					</div>
-					<select id="tla-sentiment-filter" aria-label="<?php esc_attr_e( 'กรองรีวิว', 'tutorlms-analytics' ); ?>">
-						<option value="attention"><?php esc_html_e( 'ควรดู', 'tutorlms-analytics' ); ?></option>
-						<option value="all"><?php esc_html_e( 'ทั้งหมด', 'tutorlms-analytics' ); ?></option>
-						<option value="pos"><?php esc_html_e( 'บวก', 'tutorlms-analytics' ); ?></option>
-						<option value="neu"><?php esc_html_e( 'กลาง', 'tutorlms-analytics' ); ?></option>
-						<option value="neg"><?php esc_html_e( 'ลบ', 'tutorlms-analytics' ); ?></option>
-						<option value="pending"><?php esc_html_e( 'รอวิเคราะห์', 'tutorlms-analytics' ); ?></option>
-					</select>
 				</div>
+				<div class="tla-filter-tabs" id="tla-sentiment-filter" role="group" aria-label="<?php esc_attr_e( 'กรองรีวิว', 'tutorlms-analytics' ); ?>"></div>
 				<div id="tla-sentiment-reviews"></div>
 			</div>
 		</div>
