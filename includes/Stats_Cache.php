@@ -44,7 +44,7 @@ class Stats_Cache {
 	 */
 	public static function flush(): void {
 		if ( function_exists( 'update_option' ) ) {
-			update_option( self::VERSION_KEY, (string) time(), false );
+			update_option( self::VERSION_KEY, uniqid( '', true ), false ); // Unique even for two flushes in the same second.
 		}
 	}
 

@@ -480,6 +480,134 @@
 		] );
 	};
 
+	renderers.outcomes = function ( d ) {
+		var gain = d.gain || {}, all = gain.overall || {}, topics = gain.topics || [], shown = topics.filter( function ( r ) { return ! r.hidden; } );
+		var few = 'น้อยกว่า ' + ( gain.min_group || 5 ) + ' คน';
+		function signed( n ) { return ( n > 0 ? '+' : '' ) + Number( n ).toFixed( 1 ); }
+		renderKpis( 'tla-gain-kpis', all.hidden === false ? {
+			pre: { value: all.pre, format: 'pct' }, post: { value: all.post, format: 'pct' },
+			improved: { value: all.improved / all.n * 100, format: 'pct' }, full: { value: all.pre_full / all.n * 100, format: 'pct' }
+		} : {}, [
+			{ key: 'pre', label: 'ก่อนเรียน เฉลี่ยทุกบท' },
+			{ key: 'post', label: 'หลังเรียน เฉลี่ยทุกบท' },
+			{ key: 'improved', label: 'คะแนนเพิ่มขึ้น' },
+			{ key: 'full', label: 'ได้เต็มตั้งแต่ก่อนเรียน' }
+		] );
+		draw( 'chart-gain', shown.length > 0, function () {
+			return {
+				type: 'bar',
+				data: {
+					labels: shown.map( function ( r ) { return trunc( r.topic, 32 ); } ),
+					datasets: [
+						{ label: 'ก่อนเรียน', data: shown.map( function ( r ) { return r.pre; } ), backgroundColor: C.grey, borderRadius: 4 },
+						{ label: 'หลังเรียน', data: shown.map( function ( r ) { return r.post; } ), backgroundColor: C.blue, borderRadius: 4 }
+					]
+				},
+				options: baseOptions( { scales: { y: { min: 0, max: 100 } } } )
+			};
+		} );
+		dataTable( document.getElementById( 'tla-gain-table' ), {
+			rows: topics,
+			columns: [
+				{ key: 'topic', label: 'บท', render: function ( r ) { return el( 'span', { text: r.topic } ); } },
+				{ key: 'n', label: 'ผู้เรียน', align: 'right', sortable: true, render: function ( r ) { return r.hidden ? few : fmtInt( r.n ); } },
+				{ key: 'pre', label: 'ก่อน %', align: 'right', render: function ( r ) { return r.hidden ? '—' : fmtPct( r.pre ); } },
+				{ key: 'post', label: 'หลัง %', align: 'right', render: function ( r ) { return r.hidden ? '—' : fmtPct( r.post ); } },
+				{ key: 'gain', label: 'เปลี่ยน (ช่วง 95%)', align: 'right', render: function ( r ) { return r.hidden ? '—' : signed( r.gain ) + ' (' + signed( r.low ) + ' ถึง ' + signed( r.high ) + ')'; } },
+				{ key: 'improved', label: 'เพิ่ม / เท่าเดิม / ลด', align: 'right', render: function ( r ) { return r.hidden ? '—' : r.improved + ' / ' + r.same + ' / ' + r.declined; } },
+				{ key: 'pre_full', label: 'เต็มตั้งแต่ก่อนเรียน', align: 'right', render: function ( r ) { return r.hidden ? '—' : fmtInt( r.pre_full ); } },
+				{ key: 'old_version', label: 'ข้อสอบชุดเก่า', align: 'right', render: function ( r ) { return fmtInt( r.old_version ); } }
+			]
+		} );
+
+		var f = d.factors || {}, host = document.getElementById( 'tla-factors' );
+		document.getElementById( 'tla-factor-note' ).textContent = 'คิดจากผู้ที่สมัครมาแล้วอย่างน้อย ' + ( f.min_days || 14 ) + ' วัน จำนวน ' + fmtInt( f.learners ) + ' คน'
+			+ ( f.rate == null ? '' : ' เรียนจบ ' + fmtPct( f.rate ) ) + ' ตัวเลขนี้บอกว่าสิ่งใดเกิดคู่กับการเรียนจบ ไม่ได้บอกว่าเป็นสาเหตุ';
+		clear( host );
+		( f.factors || [] ).forEach( function ( factor ) {
+			var card = el( 'div', {}, [ el( 'h4', { class: 'tla-topic-title', text: factor.title } ) ] ), table = el( 'div' );
+			card.appendChild( table );
+			if ( factor.unknown > 0 ) { card.appendChild( el( 'p', { class: 'tla-card-desc', text: 'ไม่มีข้อมูล ' + fmtInt( factor.unknown ) + ' คน' } ) ); }
+			host.appendChild( card );
+			dataTable( table, {
+				rows: factor.groups,
+				columns: [
+					{ key: 'label', label: 'กลุ่ม', render: function ( r ) { return el( 'span', { text: r.label } ); } },
+					{ key: 'n', label: 'คน', align: 'right', render: function ( r ) { return r.hidden ? few : fmtInt( r.n ); } },
+					{ key: 'rate', label: 'เรียนจบ', align: 'right', render: function ( r ) { return r.hidden ? '—' : fmtPct( r.rate ); } }
+				]
+			} );
+		} );
+	};
+
+	renderers.survey = function ( d ) {
+		var levels = { 1: 'น้อยที่สุด', 2: 'น้อย', 3: 'ปานกลาง', 4: 'มาก', 5: 'มากที่สุด' }, names = { pos: 'เชิงบวก', neu: 'ทั่วไป', neg: 'เชิงลบ' };
+		var kpis = document.getElementById( 'tla-survey-kpis' ), scales = document.getElementById( 'tla-survey-scales' ), openHost = document.getElementById( 'tla-survey-open' );
+		clear( kpis ); clear( openHost );
+		if ( ! d.available || d.hidden ) {
+			clear( scales );
+			scales.appendChild( emptyState( d.available ? 'มีผู้ตอบน้อยกว่า ' + d.min_group + ' คน จึงยังไม่แสดงผล' : 'คอร์สนี้ไม่มีแบบประเมิน (ระบบหาจากชื่อแบบทดสอบที่มีคำว่า "แบบประเมิน" หรือ "แบบสอบถาม")' ) );
+			return;
+		}
+		function fact( label, value ) { kpis.appendChild( el( 'div', { class: 'tla-card tla-kpi' }, [ el( 'h3', { class: 'tla-kpi-label', text: label } ), el( 'p', { class: 'tla-kpi-value', text: value } ) ] ) ); }
+		fact( 'ผู้ตอบ', fmtInt( d.responses ) );
+		if ( d.overall ) {
+			fact( 'คะแนนเฉลี่ยรวม (เต็ม 5)', d.overall.mean.toFixed( 2 ) );
+			fact( 'ระดับความพึงพอใจ', levels[ d.overall.level ] );
+			fact( 'ตอบมากหรือมากที่สุด', fmtPct( d.overall.top ) );
+		}
+		dataTable( scales, {
+			rows: d.scales,
+			columns: [
+				{ key: 'title', label: 'ข้อคำถาม', render: function ( r ) { return el( 'span', { text: r.title } ); } },
+				{ key: 'mean', label: 'เฉลี่ย', align: 'right', sortable: true, render: function ( r ) { return r.mean.toFixed( 2 ); } },
+				{ key: 'sd', label: 'S.D.', align: 'right', render: function ( r ) { return r.sd.toFixed( 2 ); } },
+				{ key: 'level', label: 'ระดับ', render: function ( r ) { return levels[ r.level ]; } },
+				{ key: 'top', label: 'มาก + มากที่สุด', align: 'right', sortable: true, render: function ( r ) { return fmtPct( r.top ); } },
+				{ key: 'dist', label: 'ตอบ 5 / 4 / 3 / 2 / 1', align: 'right', render: function ( r ) { return [ 5, 4, 3, 2, 1 ].map( function ( k ) { return r.dist[ k ]; } ).join( ' / ' ); } }
+			]
+		} );
+
+		d.open.forEach( function ( q ) {
+			var rows = d.answers.filter( function ( a ) { return a.question_id === q.id; } );
+			var summary = el( 'p', { class: 'tla-card-desc', 'aria-live': 'polite' } ), table = el( 'div' );
+			function summarise() {
+				var coded = rows.filter( function ( a ) { return a.action !== null; } ), yes = coded.filter( function ( a ) { return a.action === 1; } ).length;
+				summary.textContent = 'ความรู้สึก: ' + [ 'pos', 'neu', 'neg' ].map( function ( k ) { return names[ k ] + ' ' + q.counts[ k ]; } ).join( ', ' ) + ( q.pending ? ', รอวิเคราะห์ ' + q.pending : '' )
+					+ ' · ระบุการกระทำชัดเจน: ' + ( coded.length ? yes + ' จาก ' + coded.length + ' คำตอบที่ตรวจแล้ว (' + fmtPct( yes / coded.length * 100 ) + ', เป้าหมาย ' + d.target + '%)' : 'ยังไม่ได้ตรวจ' )
+					+ ( coded.length < rows.length ? ' เหลือตรวจ ' + ( rows.length - coded.length ) : '' );
+			}
+			openHost.appendChild( el( 'div', { class: 'tla-card' }, [
+				el( 'h3', { class: 'tla-card-title', text: q.title } ), summary,
+				el( 'p', { class: 'tla-card-desc', text: 'ช่อง "ระบุการกระทำ" ให้คนอ่านแล้วเลือกเอง ใช้กับคำถามเรื่องความตั้งใจเปลี่ยนพฤติกรรม โมเดลความรู้สึกตอบแทนไม่ได้' } ), table
+			] ) );
+			summarise();
+			dataTable( table, {
+				rows: rows,
+				searchKeys: [ 'text' ],
+				searchPlaceholder: 'ค้นหาในคำตอบ',
+				columns: [
+					// Written by learners: always a text node, never HTML.
+					{ key: 'text', label: 'คำตอบ', render: function ( a ) { return el( 'span', { text: a.text } ); } },
+					{ key: 'label', label: 'ความรู้สึก', sortable: true, render: function ( a ) { return names[ a.label ] || 'รอวิเคราะห์'; } },
+					{ key: 'action', label: 'ระบุการกระทำ', sortable: true, render: function ( a ) {
+						var select = el( 'select', { 'aria-label': 'ระบุการกระทำชัดเจนหรือไม่: ' + trunc( a.text, 60 ) }, [ [ '', 'ยังไม่ตรวจ' ], [ '1', 'ใช่' ], [ '0', 'ไม่ใช่' ] ].map( function ( o ) { return el( 'option', { value: o[0], text: o[1] } ); } ) );
+						select.value = a.action === null ? '' : String( a.action );
+						select.onchange = function () {
+							var value = select.value;
+							select.disabled = true;
+							fetch( cfg.actionUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce }, body: JSON.stringify( { answer_id: a.id, value: value } ) } )
+								.then( function ( res ) { if ( ! res.ok ) { throw new Error( 'HTTP ' + res.status ); } a.action = value === '' ? null : Number( value ); summarise(); } )
+								.catch( function () { select.value = a.action === null ? '' : String( a.action ); window.alert( 'บันทึกไม่สำเร็จ กรุณาลองใหม่' ); } )
+								.then( function () { select.disabled = false; } );
+						};
+						return select;
+					} }
+				]
+			} );
+		} );
+	};
+
 	renderers.sentiment = function ( d ) {
 		var names = { pos: 'เชิงบวก', neu: 'ทั่วไป', neg: 'เชิงลบ' }, colors = { pos: C.green, neu: C.grey, neg: C.red };
 		var keys = [ 'pos', 'neu', 'neg' ], counts = d.counts || {}, hasData = objHasValues( counts );
@@ -569,6 +697,29 @@
 		rankedList( 'tla-exit', gaps.exit_lessons || [], function ( r ) { return { title: r.title, meta: 'Exit ' + r.exit_rate + '%' }; }, 'ข้อมูลไม่เพียงพอ' );
 		rankedList( 'tla-revisit', time.lesson_revisit_rate || [], function ( r ) { return { title: r.title, meta: 'เปิดซ้ำ ' + r.revisit_rate + '%' }; }, 'ข้อมูลไม่เพียงพอ' );
 		renderCurriculum( 'tla-curriculum', d.content_insights || [] );
+
+		var videos = d.videos || [], seen = videos.filter( function ( v ) { return ! v.hidden; } );
+		draw( 'chart-video', seen.length > 0, function () {
+			return {
+				type: 'line',
+				data: {
+					labels: seen[0].curve.map( function ( x, i, all ) { return Math.round( i / all.length * 100 ) + '%'; } ),
+					datasets: seen.map( function ( v, i ) { return { label: trunc( v.title, 28 ), data: v.curve, borderColor: PALETTE[ i % PALETTE.length ], backgroundColor: PALETTE[ i % PALETTE.length ], borderWidth: 2, pointRadius: 2, tension: 0.2 }; } )
+				},
+				options: baseOptions( { interaction: { mode: 'index', intersect: false }, scales: { x: { title: { display: true, text: 'ตำแหน่งในวิดีโอ' } }, y: { min: 0, max: 100, title: { display: true, text: 'ผู้ชม (%)' } } } } )
+			};
+		} );
+		function clock( s ) { return Math.floor( s / 60 ) + ':' + ( '0' + s % 60 ).slice( -2 ); }
+		dataTable( document.getElementById( 'tla-video-table' ), {
+			rows: videos,
+			columns: [
+				{ key: 'title', label: 'บทเรียน', render: function ( r ) { return el( 'span', { text: r.title } ); } },
+				{ key: 'viewers', label: 'ผู้ชม', align: 'right', render: function ( r ) { return r.viewers && r.hidden ? 'น้อยกว่า 5 คน' : fmtInt( r.viewers ); } },
+				{ key: 'avg_watched', label: 'ดูเฉลี่ย', align: 'right', render: function ( r ) { return r.hidden ? '—' : fmtPct( r.avg_watched ); } },
+				{ key: 'finished_pct', label: 'ดูอย่างน้อย 90%', align: 'right', render: function ( r ) { return r.hidden ? '—' : fmtPct( r.finished_pct ); } },
+				{ key: 'drop_at', label: 'จุดที่คนหายมากที่สุด', align: 'right', render: function ( r ) { return r.hidden || r.drop_at == null ? '—' : 'นาทีที่ ' + clock( r.drop_at ) + ' (-' + fmtPct( r.drop_pct ) + ')'; } }
+			]
+		} );
 	};
 
 	renderers.assessment = function ( d ) {
@@ -578,6 +729,24 @@
 			var title = r.question_title ? r.question_title + ' — ' + ( r.answer || '' ) : ( r.answer || r.title );
 			return { title: title, meta: 'เลือกผิด ' + r.selected_count + ' ครั้ง' };
 		}, 'ไม่มีข้อมูล' );
+		dataTable( document.getElementById( 'tla-items' ), {
+			rows: d.items || [],
+			searchKeys: [ 'title', 'quiz_title' ],
+			searchPlaceholder: 'ค้นหาข้อสอบ',
+			columns: [
+				{ key: 'title', label: 'ข้อสอบ', render: function ( r ) { return el( 'span', { text: r.title } ); } },
+				{ key: 'quiz_title', label: 'ชุด', sortable: true, render: function ( r ) { return el( 'span', { text: r.quiz_title } ); } },
+				{ key: 'n', label: 'ผู้ตอบ', align: 'right', sortable: true, render: function ( r ) { return fmtInt( r.n ); } },
+				{ key: 'correct_rate', label: 'ตอบถูก', align: 'right', sortable: true, render: function ( r ) { return fmtPct( r.correct_rate ); } },
+				{ key: 'r', label: 'อำนาจจำแนก', align: 'right', sortable: true, render: function ( r ) { return r.r == null ? '—' : r.r.toFixed( 2 ); } },
+				{ key: 'enough', label: 'ผล', render: function ( r ) {
+					if ( ! r.enough ) { return 'ผู้ตอบยังไม่ถึง 30 คน'; }
+					if ( r.r != null && r.r < 0 ) { return 'ควรตรวจเฉลย: คนเก่งตอบผิดมากกว่า'; }
+					if ( r.correct_rate >= 95 ) { return 'ง่ายมาก แทบทุกคนตอบถูก'; }
+					return r.r != null && r.r >= 0.2 ? 'ใช้ได้' : 'ควรปรับปรุง';
+				} }
+			]
+		} );
 		var qrows = qd.question_difficulty || [];
 		draw( 'chart-quiz-types', qrows.length > 0, function () {
 			return {
@@ -771,7 +940,7 @@
 		topics.forEach( function ( topic ) {
 			var items = ( topic.contents || [] ).map( function ( c ) {
 				var meta = c.type === 'tutor_quiz'
-					? ( 'คะแนนเฉลี่ย ' + ( c.avg_score || 0 ) + '% · ' + ( c.avg_attempts_per_user || 0 ) + ' ครั้ง/คน' )
+					? c.survey ? 'ผู้ตอบ ' + fmtInt( c.unique_users ) + ' คน' : ( 'คะแนนเฉลี่ย ' + ( c.avg_score || 0 ) + '% · ' + ( c.avg_attempts_per_user || 0 ) + ' ครั้ง/คน' )
 					: ( 'เรียนจบ ' + ( c.completed_count || 0 ) + ' คน' );
 				return el( 'li', {}, [ el( 'span', { class: 'tla-ci-title', text: c.title } ), el( 'span', { class: 'tla-ci-meta', text: meta } ) ] );
 			} );

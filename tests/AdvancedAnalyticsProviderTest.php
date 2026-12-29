@@ -84,7 +84,7 @@ class AdvancedAnalyticsProviderTest extends TestCase {
 		$wpdb->mock_results["post_type = 'lesson' AND post_parent IN (1001)"] = array(
 			array( 'ID' => 501, 'post_title' => 'Seeded Hard Lesson' ),
 		);
-		$wpdb->mock_var['comment_post_ID = 501'] = 4;
+		$wpdb->mock_var['_tutor_completed_lesson_id_501'] = 4;
 
 		$provider = new Content_Gap_Provider();
 		$data = $provider->get_content_gaps( 123 );

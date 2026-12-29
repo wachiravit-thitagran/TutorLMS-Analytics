@@ -62,9 +62,9 @@ final class MCP {
 		}
 
 		$data = self::rest_data( rest_do_request( $request ) );
-		if ( is_array( $data ) && 'sentiment' === ( $data['section'] ?? '' ) ) {
-			// Review text stays inside the site: this tool's output goes to an AI client.
-			unset( $data['data']['reviews'] );
+		if ( is_array( $data ) && in_array( $data['section'] ?? '', array( 'sentiment', 'survey' ), true ) ) {
+			// What learners wrote stays inside the site: this tool's output goes to an AI client.
+			unset( $data['data']['reviews'], $data['data']['answers'] );
 		}
 		return $data;
 	}

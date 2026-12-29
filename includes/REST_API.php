@@ -43,6 +43,63 @@ class REST_API {
 				),
 			)
 		);
+
+		register_rest_route(
+			'tutor-analytics/v1',
+			'/survey-action',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'handle_survey_action' ),
+				'permission_callback' => array( $this, 'can_mark_survey' ),
+				'args'                => array(
+					'answer_id' => array( 'required' => true, 'type' => 'integer', 'minimum' => 1 ),
+					'value'     => array( 'required' => true, 'type' => 'string', 'enum' => array( '0', '1', '' ) ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Mark whether a written survey answer states a concrete action (1), does not (0), or clear the mark.
+	 */
+	public function handle_survey_action( WP_REST_Request $request ): WP_REST_Response {
+		$answer = $this->survey_answer( (int) $request->get_param( 'answer_id' ) );
+		$value  = (string) $request->get_param( 'value' );
+		if ( null === $answer || ! in_array( $value, array( '0', '1', '' ), true ) ) {
+			return new WP_REST_Response( array( 'success' => false, 'error' => 'invalid_request' ), 400 );
+		}
+		$key = Providers\Survey_Provider::ACTION_KEY . $answer['id'];
+		'' === $value ? delete_user_meta( $answer['user_id'], $key ) : update_user_meta( $answer['user_id'], $key, $value );
+		Stats_Cache::flush();
+		return new WP_REST_Response( array( 'success' => true ), 200 );
+	}
+
+	public function can_mark_survey( WP_REST_Request $request ): bool {
+		$answer = $this->survey_answer( (int) $request->get_param( 'answer_id' ) );
+		return null !== $answer && ( current_user_can( 'manage_tutor' ) || current_user_can( 'manage_options' ) || ( current_user_can( 'tutor_instructor' ) && current_user_can( 'edit_post', $answer['course_id'] ) ) );
+	}
+
+	/**
+	 * @return array{id:int,user_id:int,course_id:int}|null Null unless it is a written answer in a satisfaction survey.
+	 */
+	private function survey_answer( int $answer_id ): ?array {
+		global $wpdb;
+
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT ans.attempt_answer_id AS id, ans.user_id, t.post_parent AS course_id, quiz.post_title AS title
+				FROM {$wpdb->prefix}tutor_quiz_attempt_answers ans
+				INNER JOIN {$wpdb->prefix}tutor_quiz_questions q ON q.question_id = ans.question_id AND q.question_type IN ('open_ended', 'short_answer')
+				INNER JOIN {$wpdb->posts} quiz ON quiz.ID = ans.quiz_id
+				INNER JOIN {$wpdb->posts} t ON t.ID = quiz.post_parent
+				WHERE ans.attempt_answer_id = %d",
+				$answer_id
+			),
+			ARRAY_A
+		);
+		return is_array( $row ) && 'survey' === Course_Data::quiz_kind( (string) $row['title'] )
+			? array( 'id' => (int) $row['id'], 'user_id' => (int) $row['user_id'], 'course_id' => (int) $row['course_id'] )
+			: null;
 	}
 
 	/**
@@ -138,13 +195,17 @@ class REST_API {
 		$course_id  = isset( $params['course_id'] ) ? (int) $params['course_id'] : 0;
 		$lesson_id  = isset( $params['lesson_id'] ) ? (int) $params['lesson_id'] : 0;
 		$event_type = sanitize_key( (string) $params['event_type'] );
-		$allowed_events = array( 'page_view', 'course_view', 'lesson_view', 'video_watch_heartbeat', 'page_exit' );
+		$allowed_events = array( 'page_view', 'course_view', 'lesson_view', Providers\Video_Provider::EVENT, 'page_exit' );
 		if ( ! in_array( $event_type, $allowed_events, true ) ) {
 			return new WP_REST_Response( array( 'success' => false, 'error' => 'Invalid event_type' ), 400 );
 		}
 
 		$event_val = isset( $params['event_value'] ) ? sanitize_text_field( (string) $params['event_value'] ) : '';
 		$event_val = function_exists( 'mb_substr' ) ? mb_substr( $event_val, 0, 2048 ) : substr( $event_val, 0, 2048 );
+
+		if ( Providers\Video_Provider::EVENT === $event_type && ( $user_id <= 0 || $lesson_id <= 0 || null === Providers\Video_Provider::parse( $event_val ) ) ) {
+			return new WP_REST_Response( array( 'success' => false, 'error' => 'Invalid event_value' ), 400 );
+		}
 
 		// Parse minimal User-Agent.
 		$ua      = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';

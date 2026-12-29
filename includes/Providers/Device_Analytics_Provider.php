@@ -101,11 +101,13 @@ class Device_Analytics_Provider {
 			$where .= $wpdb->prepare( " AND course_id = %d", $course_id );
 		}
 
+		// Events are stored in GMT; show the hours of the site's timezone.
+		$offset  = (int) round( (float) get_option( 'gmt_offset', 0 ) * 60 );
 		$results = $wpdb->get_results( "
-			SELECT HOUR(created_at) as hour_num, COUNT(*) as count
+			SELECT HOUR(DATE_ADD(created_at, INTERVAL {$offset} MINUTE)) as hour_num, COUNT(*) as count
 			FROM {$table_name}
 			WHERE {$where}
-			GROUP BY HOUR(created_at)
+			GROUP BY hour_num
 			ORDER BY hour_num ASC
 		", ARRAY_A );
 

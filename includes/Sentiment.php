@@ -87,6 +87,16 @@ class Sentiment {
 	}
 
 	/**
+	 * Label saved for this exact text, or null when it was never analysed or was edited since.
+	 *
+	 * @param mixed $stored Raw meta value.
+	 */
+	public static function stored_label( $stored, string $text ): ?string {
+		$stored = maybe_unserialize( $stored );
+		return is_array( $stored ) && md5( $text ) === ( $stored['hash'] ?? '' ) && in_array( $stored['label'] ?? null, self::LABELS, true ) ? $stored['label'] : null;
+	}
+
+	/**
 	 * Ask the API about one text.
 	 *
 	 * @return array{label:string,score:float}|\WP_Error Error messages never contain the text or the key.
@@ -122,7 +132,7 @@ class Sentiment {
 	}
 
 	/**
-	 * Analyse reviews that are new or were edited since the last run.
+	 * Analyse reviews and written survey answers that are new or were edited since the last run.
 	 */
 	public function run(): void {
 		if ( ! self::is_configured() ) {
@@ -146,6 +156,21 @@ class Sentiment {
 			update_comment_meta( $review['id'], self::META_KEY, $result + array( 'hash' => md5( $review['text'] ) ) );
 			++$done;
 		}
+		foreach ( '' === $error ? ( new Providers\Survey_Provider() )->open_answers() : array() as $answer ) {
+			if ( null !== $answer['label'] ) {
+				continue;
+			}
+			if ( time() - $started >= self::MAX_SECONDS ) {
+				break;
+			}
+			$result = $this->predict( $answer['text'] );
+			if ( is_wp_error( $result ) ) {
+				$error = $result->get_error_message();
+				break;
+			}
+			update_user_meta( $answer['user_id'], Providers\Survey_Provider::SENTIMENT_KEY . $answer['id'], $result + array( 'hash' => md5( $answer['text'] ) ) );
+			++$done;
+		}
 		update_option( self::STATUS, array( 'time' => time(), 'done' => $done, 'error' => $error ), false );
 		if ( $done > 0 ) {
 			Stats_Cache::flush();
@@ -163,6 +188,9 @@ class Sentiment {
 			return $test;
 		}
 		delete_metadata( 'comment', 0, self::META_KEY, '', true );
+		foreach ( ( new Providers\Survey_Provider() )->open_answers() as $answer ) {
+			delete_user_meta( $answer['user_id'], Providers\Survey_Provider::SENTIMENT_KEY . $answer['id'] );
+		}
 		$this->run();
 		return null;
 	}
@@ -270,17 +298,14 @@ class Sentiment {
 
 		$reviews = array();
 		foreach ( (array) $rows as $row ) {
-			$text   = self::clean_text( (string) $row['content'] );
-			$stored = maybe_unserialize( $row['sentiment'] );
-			$fresh  = is_array( $stored ) && md5( $text ) === ( $stored['hash'] ?? '' ) && in_array( $stored['label'] ?? null, self::LABELS, true );
-
+			$text      = self::clean_text( (string) $row['content'] );
 			$reviews[] = array(
 				'id'        => (int) $row['id'],
 				'course_id' => (int) $row['course_id'],
 				'date'      => (string) $row['date'],
 				'text'      => $text,
 				'rating'    => (float) $row['rating'],
-				'label'     => $fresh ? $stored['label'] : null,
+				'label'     => self::stored_label( $row['sentiment'], $text ),
 			);
 		}
 		return $reviews;

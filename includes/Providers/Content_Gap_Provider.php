@@ -53,7 +53,7 @@ class Content_Gap_Provider {
 			SELECT ID, post_title
 			FROM {$wpdb->posts}
 			WHERE post_type = 'lesson' AND post_parent IN ({$in_topics}) AND post_status = 'publish'
-			ORDER BY menu_order ASC, ID ASC
+			ORDER BY FIELD(post_parent, {$in_topics}), menu_order ASC, ID ASC
 		", ARRAY_A );
 
 		if ( empty( $lessons ) ) return [];
@@ -61,13 +61,7 @@ class Content_Gap_Provider {
 		// Count completions per lesson
 		$lesson_completions = array();
 		foreach ( $lessons as $lesson ) {
-			$count = (int) $wpdb->get_var( $wpdb->prepare( "
-				SELECT COUNT(DISTINCT user_id)
-				FROM {$wpdb->comments}
-				WHERE comment_type = 'lesson_completed'
-				  AND comment_post_ID = %d
-				  AND comment_approved IN ('approved', '1')
-			", (int) $lesson['ID'] ) );
+			$count = \TutorLMS_Analytics\Course_Data::completed_count( (int) $lesson['ID'] );
 
 			$lesson_completions[] = array(
 				'id'         => (int) $lesson['ID'],
@@ -115,6 +109,7 @@ class Content_Gap_Provider {
 		global $wpdb;
 
 		$quiz_table = $wpdb->prefix . 'tutor_quiz_attempts';
+		$graded     = \TutorLMS_Analytics\Course_Data::graded_sql( 'ID' );
 		$table_exists = $wpdb->get_var("SHOW TABLES LIKE '{$quiz_table}'") === $quiz_table;
 		if ( ! $table_exists ) return [];
 
@@ -132,7 +127,7 @@ class Content_Gap_Provider {
 		$quizzes = $wpdb->get_results( "
 			SELECT ID, post_title
 			FROM {$wpdb->posts}
-			WHERE post_type = 'tutor_quiz' AND post_parent IN ({$in_topics}) AND post_status = 'publish'
+			WHERE post_type = 'tutor_quiz' AND post_parent IN ({$in_topics}) AND post_status = 'publish' {$graded}
 		", ARRAY_A );
 
 		if ( empty( $quizzes ) ) return [];
@@ -308,11 +303,7 @@ class Content_Gap_Provider {
 
 		$data = [];
 		foreach ( (array) $lessons as $lesson ) {
-			$completed = (int) $wpdb->get_var( $wpdb->prepare( "
-				SELECT COUNT(DISTINCT user_id)
-				FROM {$wpdb->comments}
-				WHERE comment_type = 'lesson_completed' AND comment_post_ID = %d AND comment_approved IN ('approved', '1')
-			", (int) $lesson['ID'] ) );
+			$completed = \TutorLMS_Analytics\Course_Data::completed_count( (int) $lesson['ID'] );
 			$completion_pct = round( ( $completed / $total_enrolled ) * 100, 1 );
 			$data[] = array(
 				'content_id' => (int) $lesson['ID'],
@@ -342,6 +333,7 @@ class Content_Gap_Provider {
 		global $wpdb;
 
 		$quiz_table = $wpdb->prefix . 'tutor_quiz_attempts';
+		$graded     = \TutorLMS_Analytics\Course_Data::graded_sql( 'ID' );
 		$table_exists = $wpdb->get_var("SHOW TABLES LIKE '{$quiz_table}'") === $quiz_table;
 		if ( ! $table_exists ) return [];
 
@@ -366,10 +358,10 @@ class Content_Gap_Provider {
 
 			// Get lesson completion % in this topic
 			$lesson_count = (int) $wpdb->get_var( $wpdb->prepare( "
-				SELECT COUNT(DISTINCT user_id)
-				FROM {$wpdb->comments} c
-				INNER JOIN {$wpdb->posts} p ON c.comment_post_ID = p.ID
-				WHERE p.post_parent = %d AND p.post_type = 'lesson' AND c.comment_type = 'lesson_completed' AND c.comment_approved IN ('approved', '1')
+				SELECT COUNT(DISTINCT um.user_id)
+				FROM {$wpdb->usermeta} um
+				INNER JOIN {$wpdb->posts} p ON um.meta_key = CONCAT('_tutor_completed_lesson_id_', p.ID) AND um.meta_value <> ''
+				WHERE p.post_parent = %d AND p.post_type = 'lesson'
 			", $topic_id ) );
 
 			$lesson_completion_pct = $total_enrolled > 0 ? round( ($lesson_count / $total_enrolled) * 100, 1 ) : 0;
@@ -377,7 +369,7 @@ class Content_Gap_Provider {
 			// Get quiz avg score in this topic
 			$quiz_ids = $wpdb->get_col( $wpdb->prepare( "
 				SELECT ID FROM {$wpdb->posts}
-				WHERE post_type = 'tutor_quiz' AND post_parent = %d AND post_status = 'publish'
+				WHERE post_type = 'tutor_quiz' AND post_parent = %d AND post_status = 'publish' {$graded}
 			", $topic_id ) );
 
 			if ( empty( $quiz_ids ) ) continue;

@@ -64,6 +64,7 @@ class Admin_Menu {
 			'TutorLMSAnalyticsConfig',
 			array(
 				'restUrl'   => esc_url_raw( rest_url( 'tutor-analytics/v1/section' ) ),
+				'actionUrl' => esc_url_raw( rest_url( 'tutor-analytics/v1/survey-action' ) ),
 				'nonce'     => wp_create_nonce( 'wp_rest' ),
 				'courseId'  => $course_id,
 				'locale'    => get_locale(),

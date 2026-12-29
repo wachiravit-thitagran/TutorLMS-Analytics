@@ -81,6 +81,7 @@ function init() {
 	( new Export_Handler() )->register();
 	( new Sentiment() )->register();
 	( new Sentiment_Settings() )->register();
+	( new Weekly_Report() )->register();
 
 	// Invalidate cached stats when the underlying data changes so the dashboard
 	// stays fresh without waiting for the transient TTL.
@@ -127,10 +128,14 @@ function enqueue_tracker() {
 		$tracker_path = TUTORLMS_ANALYTICS_DIR . 'assets/tracker.js';
 		$version      = file_exists( $tracker_path ) ? filemtime( $tracker_path ) : TUTORLMS_ANALYTICS_VERSION;
 		wp_enqueue_script( 'tutorlms-analytics-tracker', TUTORLMS_ANALYTICS_URL . 'assets/tracker.js', array(), $version, true );
+		// Course -> topic -> lesson or quiz. The page markup differs between Tutor LMS versions, so the IDs come from here.
+		$post_id   = (int) get_queried_object_id();
+		$course_id = is_singular( 'courses' ) ? $post_id : (int) wp_get_post_parent_id( (int) wp_get_post_parent_id( $post_id ) );
 		wp_localize_script( 'tutorlms-analytics-tracker', 'TutorLMSAnalyticsData', array(
 			'rest_url'  => esc_url_raw( rest_url( 'tutor-analytics/v1/track' ) ),
 			'nonce'     => wp_create_nonce( 'wp_rest' ),
-			'course_id' => get_queried_object_id(), // Depends on context, tracker.js will also parse from DOM if needed
+			'course_id' => $course_id > 0 ? $course_id : $post_id,
+			'lesson_id' => is_singular( 'lesson' ) ? $post_id : 0,
 		) );
 	}
 }
@@ -151,6 +156,7 @@ function activate_plugin() {
 register_deactivation_hook( __FILE__, __NAMESPACE__ . '\\deactivate_plugin' );
 function deactivate_plugin() {
 	wp_unschedule_hook( Sentiment::CRON_HOOK ); // Every event, whatever its arguments.
+	wp_unschedule_hook( Weekly_Report::CRON_HOOK );
 }
 
 /**

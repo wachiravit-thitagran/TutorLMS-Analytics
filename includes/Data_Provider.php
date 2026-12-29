@@ -280,16 +280,11 @@ class Data_Provider {
 
 				if ( $content['post_type'] === 'lesson' ) {
 					// Count completed students
-					$completed_count = $wpdb->get_var( $wpdb->prepare( "
-						SELECT COUNT(DISTINCT user_id) 
-						FROM {$wpdb->comments} 
-						WHERE comment_type = 'lesson_completed' 
-						  AND comment_post_ID = %d 
-						  AND comment_approved IN ('approved', '1')
-					", $content_id ) );
+					$completed_count = Course_Data::completed_count( $content_id );
 					$item['completed_count'] = (int) $completed_count;
 					
 				} elseif ( $content['post_type'] === 'tutor_quiz' ) {
+					$item['survey'] = 'survey' === Course_Data::quiz_kind( (string) $content['post_title'] );
 					if ( $has_quiz_table ) {
 						$quiz_stats = $wpdb->get_row( $wpdb->prepare( "
 							SELECT 

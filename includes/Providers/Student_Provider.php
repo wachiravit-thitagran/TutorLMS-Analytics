@@ -44,7 +44,7 @@ class Student_Provider {
 			$quiz_table_exists = $wpdb->get_var("SHOW TABLES LIKE '{$quiz_table}'") === $quiz_table;
 			if ( $quiz_table_exists ) {
 				$in_users = implode( ',', array_map( 'intval', $user_ids ) );
-				$q_where = "q.user_id IN ($in_users) AND q.total_marks > 0";
+				$q_where = "q.user_id IN ($in_users) AND q.total_marks > 0" . \TutorLMS_Analytics\Course_Data::graded_sql( 'q.quiz_id' );
 				$q_join = "";
 				if ( $course_id > 0 ) {
 					$q_where .= $wpdb->prepare( " AND topic.post_parent = %d", $course_id );
@@ -79,7 +79,7 @@ class Student_Provider {
 			if ( ! $user_info ) continue;
 
 			// Get progress from usermeta
-			$progress_meta = get_user_meta( $uid, '_tutor_course_progress', true );
+			$progress_meta = \TutorLMS_Analytics\Course_Data::progress( $uid );
 			$avg_progress = 0;
 			$completed_lesson = 0;
 			$total_lesson = 0;

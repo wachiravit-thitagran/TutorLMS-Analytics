@@ -20,6 +20,8 @@ require_once TUTORLMS_ANALYTICS_DIR . 'views/partials/helpers.php';
 $tabs = array(
 	'insights'   => __( 'ภาพรวมการเรียนรู้', 'tutorlms-analytics' ),
 	'teaching'   => __( 'ประสิทธิผลการสอน', 'tutorlms-analytics' ),
+	'outcomes'   => __( 'ผลลัพธ์การเรียนรู้', 'tutorlms-analytics' ),
+	'survey'     => __( 'แบบประเมิน', 'tutorlms-analytics' ),
 	'sentiment'  => __( 'Sentiment Analysis', 'tutorlms-analytics' ),
 	'content'    => __( 'เนื้อหาและจุดปรับปรุง', 'tutorlms-analytics' ),
 	'assessment' => __( 'การประเมินผล', 'tutorlms-analytics' ),
@@ -108,6 +110,33 @@ $tabs = array(
 		</div>
 	</section>
 
+	<!-- Learning outcomes -->
+	<section id="panel-outcomes" role="tabpanel" aria-labelledby="tab-outcomes" tabindex="0" hidden>
+		<div data-section-body>
+			<p class="tla-card-desc"><?php esc_html_e( 'ใช้คะแนนครั้งแรกของแต่ละคน และนับเฉพาะคนที่ทำข้อสอบก่อนเรียนแล้วจึงทำหลังเรียน ตัวเลขในแท็บนี้ไม่ขึ้นกับช่วงวันที่ที่เลือก', 'tutorlms-analytics' ); ?></p>
+			<div class="tla-grid cols-4" id="tla-gain-kpis"></div>
+			<?php
+			tla_chart_card( 'chart-gain', __( 'คะแนนก่อนเรียนเทียบกับหลังเรียน', 'tutorlms-analytics' ), __( 'คะแนนเฉลี่ยร้อยละของคนกลุ่มเดียวกัน', 'tutorlms-analytics' ) );
+			tla_panel_card( 'tla-gain-table', __( 'ผลรายบท', 'tutorlms-analytics' ), __( 'ถ้าช่วง 95% ไม่คร่อม 0 คะแนนที่เปลี่ยนไม่น่าใช่ความบังเอิญ คนที่ได้เต็มตั้งแต่ก่อนเรียนจะไม่มีทางเพิ่มได้ ข้อสอบชุดเก่าไม่นำมาเทียบ', 'tutorlms-analytics' ) );
+			?>
+			<div class="tla-card">
+				<h3 class="tla-card-title"><?php esc_html_e( 'ปัจจัยที่สัมพันธ์กับการเรียนจบ', 'tutorlms-analytics' ); ?></h3>
+				<p class="tla-card-desc" id="tla-factor-note"></p>
+				<div class="tla-grid cols-3" id="tla-factors"></div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Survey -->
+	<section id="panel-survey" role="tabpanel" aria-labelledby="tab-survey" tabindex="0" hidden>
+		<div data-section-body>
+			<p class="tla-card-desc"><?php esc_html_e( 'รวมคำตอบทั้งหมดของแบบประเมินในคอร์สนี้ ไม่แสดงชื่อผู้ตอบ และไม่ขึ้นกับช่วงวันที่ที่เลือก', 'tutorlms-analytics' ); ?></p>
+			<div class="tla-grid cols-4" id="tla-survey-kpis"></div>
+			<?php tla_panel_card( 'tla-survey-scales', __( 'คะแนนรายข้อ', 'tutorlms-analytics' ), __( 'คะแนนเต็ม 5 แปลผล: 4.51 ขึ้นไป มากที่สุด, 3.51–4.50 มาก, 2.51–3.50 ปานกลาง, 1.51–2.50 น้อย, ต่ำกว่านั้น น้อยที่สุด', 'tutorlms-analytics' ) ); ?>
+			<div id="tla-survey-open"></div>
+		</div>
+	</section>
+
 	<?php require TUTORLMS_ANALYTICS_DIR . 'views/partials/sentiment-panel.php'; ?>
 
 	<!-- Content & gaps -->
@@ -125,6 +154,10 @@ $tabs = array(
 				tla_panel_card( 'tla-revisit', __( 'บทเรียนที่เปิดซ้ำบ่อย', 'tutorlms-analytics' ), __( 'อาจเป็นเนื้อหาที่เข้าใจยาก', 'tutorlms-analytics' ) );
 				?>
 			</div>
+			<?php
+			tla_chart_card( 'chart-video', __( 'ดูวิดีโอถึงช่วงไหน', 'tutorlms-analytics' ), __( 'ร้อยละของผู้ชมที่เล่นวิดีโอช่วงนั้นจริง นับจากตัวเล่นวิดีโอ เริ่มเก็บตั้งแต่ติดตั้งปลั๊กอินรุ่นนี้ จึงไม่มีข้อมูลย้อนหลัง', 'tutorlms-analytics' ) );
+			tla_panel_card( 'tla-video-table', __( 'สรุปการดูวิดีโอรายบท', 'tutorlms-analytics' ) );
+			?>
 			<?php tla_panel_card( 'tla-curriculum', __( 'สถิติรายบทเรียนตามโครงสร้างหลักสูตร', 'tutorlms-analytics' ) ); ?>
 		</div>
 	</section>
@@ -138,6 +171,7 @@ $tabs = array(
 				tla_panel_card( 'tla-q-wrong', __( 'คำตอบผิดยอดนิยม', 'tutorlms-analytics' ) );
 				?>
 			</div>
+			<?php tla_panel_card( 'tla-items', __( 'คุณภาพข้อสอบรายข้อ', 'tutorlms-analytics' ), __( 'อำนาจจำแนก (r) บอกว่าคนที่ทำข้ออื่นได้ดีตอบข้อนี้ถูกมากกว่าหรือไม่ ตั้งแต่ 0.20 ขึ้นไปถือว่าใช้ได้ คิดจากการทำครั้งแรกของข้อสอบชุดปัจจุบัน', 'tutorlms-analytics' ) ); ?>
 			<div class="tla-card">
 				<h3 class="tla-card-title"><?php esc_html_e( 'ผลการตอบรายข้อ (ถูก/ผิด)', 'tutorlms-analytics' ); ?></h3>
 				<p class="tla-card-desc"><?php esc_html_e( 'แท่งละข้อ สีเขียว = ตอบถูก สีแดง = ตอบผิด', 'tutorlms-analytics' ); ?></p>

@@ -54,6 +54,7 @@ class Engagement_Provider {
 		$has_events_table = $wpdb->get_var("SHOW TABLES LIKE '{$events_table}'") === $events_table;
 
 		$quiz_table = $wpdb->prefix . 'tutor_quiz_attempts';
+		$graded     = \TutorLMS_Analytics\Course_Data::graded_sql( 'q.quiz_id' );
 		$has_quiz_table = $wpdb->get_var("SHOW TABLES LIKE '{$quiz_table}'") === $quiz_table;
 
 		$scores = array();
@@ -78,7 +79,7 @@ class Engagement_Provider {
 			// 2. Progress score (max 25)
 			$progress_score = 0;
 			$progress_pct = 0;
-			$progress_meta = get_user_meta( $uid, '_tutor_course_progress', true );
+			$progress_meta = \TutorLMS_Analytics\Course_Data::progress( $uid );
 			if ( is_array( $progress_meta ) ) {
 				if ( $course_id > 0 && isset( $progress_meta[ $course_id ] ) ) {
 					$d = $progress_meta[ $course_id ];
@@ -102,7 +103,7 @@ class Engagement_Provider {
 			// 3. Quiz score (max 25)
 			$quiz_score_val = 0;
 			if ( $has_quiz_table ) {
-				$q_where = $wpdb->prepare( "q.user_id = %d AND q.total_marks > 0", $uid );
+				$q_where = $wpdb->prepare( "q.user_id = %d AND q.total_marks > 0", $uid ) . $graded;
 				if ( $course_id > 0 ) {
 					$q_where .= $wpdb->prepare(
 						" AND q.quiz_id IN (SELECT ID FROM {$wpdb->posts} WHERE post_parent IN (SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'topics'))",
@@ -263,11 +264,11 @@ class Engagement_Provider {
 
 		$where_enroll = "e.post_type = 'tutor_enrolled' AND e.post_status IN ('completed', 'processing', 'publish')";
 		$where_complete = "c.comment_type = 'course_completed' AND c.comment_approved IN ('approved', '1')";
-		$quiz_join = '';
+		$quiz_join = \TutorLMS_Analytics\Course_Data::graded_sql( 'q.quiz_id' );
 		if ( $course_id > 0 ) {
 			$where_enroll .= $wpdb->prepare( ' AND e.post_parent = %d', $course_id );
 			$where_complete .= $wpdb->prepare( ' AND c.comment_post_ID = %d', $course_id );
-			$quiz_join = $wpdb->prepare( " AND q.quiz_id IN (SELECT ID FROM {$wpdb->posts} WHERE post_parent IN (SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'topics'))", $course_id );
+			$quiz_join .= $wpdb->prepare( " AND q.quiz_id IN (SELECT ID FROM {$wpdb->posts} WHERE post_parent IN (SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'topics'))", $course_id );
 		}
 
 		$rows = $wpdb->get_results( "
@@ -309,13 +310,14 @@ class Engagement_Provider {
 			return [];
 		}
 
+		$graded = \TutorLMS_Analytics\Course_Data::graded_sql( 'quiz_id' );
 		$scores = $this->get_engagement_scores( $course_id, 100 );
 		$data = [];
 		foreach ( $scores as $score ) {
 			if ( $score['score'] >= 40 ) {
 				continue;
 			}
-			$quiz_where = $wpdb->prepare( 'user_id = %d AND total_marks > 0', (int) $score['user_id'] );
+			$quiz_where = $wpdb->prepare( 'user_id = %d AND total_marks > 0', (int) $score['user_id'] ) . $graded;
 			if ( $course_id > 0 ) {
 				$quiz_where .= $wpdb->prepare( " AND quiz_id IN (SELECT ID FROM {$wpdb->posts} WHERE post_parent IN (SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'topics'))", $course_id );
 			}
@@ -334,7 +336,7 @@ class Engagement_Provider {
 	}
 
 	private function get_progress_pct_for_user( int $user_id, int $course_id = 0 ): float {
-		$progress_meta = get_user_meta( $user_id, '_tutor_course_progress', true );
+		$progress_meta = \TutorLMS_Analytics\Course_Data::progress( $user_id );
 		if ( ! is_array( $progress_meta ) ) {
 			return 0.0;
 		}

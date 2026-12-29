@@ -124,3 +124,4 @@ jobs:
           cd /tmp/wordpress
           wp plugin install tutor --activate --allow-root
           wp eval-file "$GITHUB_WORKSPACE/tests/wp-integration-sentiment.php" --allow-root
+          wp eval-file "$GITHUB_WORKSPACE/tests/wp-integration-outcomes.php" --allow-root

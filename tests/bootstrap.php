@@ -48,6 +48,7 @@ class Mock_WPDB {
 	public $comments = 'wp_comments';
 	public $commentmeta = 'wp_commentmeta';
 	public $postmeta = 'wp_postmeta';
+	public $usermeta = 'wp_usermeta';
 	public $prefix = 'wp_';
 	public $mock_results = array();
 	public $mock_var = array();

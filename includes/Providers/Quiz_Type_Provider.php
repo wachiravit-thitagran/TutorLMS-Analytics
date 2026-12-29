@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace TutorLMS_Analytics\Providers;
 
+use TutorLMS_Analytics\Course_Data;
 use TutorLMS_Analytics\Tutor_Schema;
 
 /**
@@ -48,6 +49,8 @@ class Quiz_Type_Provider {
 				INNER JOIN {$wpdb->posts} topic ON topic.ID = quiz.post_parent";
 			$course_where = $wpdb->prepare( ' AND topic.post_parent = %d', $course_id );
 		}
+
+		$course_where .= Course_Data::graded_sql( 'q.quiz_id' );
 
 		// Per-type question counts.
 		$type_rows = $wpdb->get_results(

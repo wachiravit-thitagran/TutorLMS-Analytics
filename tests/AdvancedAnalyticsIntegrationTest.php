@@ -129,6 +129,7 @@ class AdvancedAnalyticsIntegrationTest extends TestCase {
 		global $wpdb;
 		$wpdb->mock_var["SHOW TABLES LIKE 'wp_tutor_quiz_attempts'"] = 'wp_tutor_quiz_attempts';
 		$wpdb->mock_var["SHOW TABLES LIKE 'wp_tutor_quiz_attempt_answers'"] = 'wp_tutor_quiz_attempt_answers';
+		$wpdb->mock_var['SELECT question_title'] = 'คำถาม Seeded';
 		$wpdb->mock_results['correct_count'] = array(
 			array( 'question_id' => 701, 'quiz_id' => 601, 'attempts' => 10, 'correct_count' => 4 ),
 		);

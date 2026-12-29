@@ -333,7 +333,7 @@ tla_assert_not_contains( $malicious_event->event_value, '<script>', "REST Endpoi
 // -----------------------------------------------------------------------------
 // Test 15: Priority 3.x - Drop-off calculation with WP native comment_approved = '1'
 // -----------------------------------------------------------------------------
-echo "\n--- Test: Drop-off calculation & comment_approved = '1' ---\n";
+echo "\n--- Test: Drop-off calculation ---\n";
 $course_dropoff = wp_insert_post(['post_type' => 'courses', 'post_title' => 'Dropoff Test Course', 'post_status' => 'publish']);
 $topic_dropoff = wp_insert_post(['post_type' => 'topics', 'post_parent' => $course_dropoff, 'post_status' => 'publish']);
 $lesson_dropoff = wp_insert_post(['post_type' => 'lesson', 'post_title' => 'Dropoff Lesson', 'post_parent' => $topic_dropoff, 'post_status' => 'publish', 'menu_order' => 1]);
@@ -344,12 +344,7 @@ $user_b = wp_create_user( 'drop_b_' . wp_generate_password(4, false), 'drop_pass
 wp_insert_post(['post_type' => 'tutor_enrolled', 'post_parent' => $course_dropoff, 'post_author' => $user_a, 'post_status' => 'completed']);
 wp_insert_post(['post_type' => 'tutor_enrolled', 'post_parent' => $course_dropoff, 'post_author' => $user_b, 'post_status' => 'completed']);
 
-wp_insert_comment(array(
-	'comment_post_ID'  => $lesson_dropoff,
-	'user_id'          => $user_a,
-	'comment_type'     => 'lesson_completed',
-	'comment_approved' => '1',
-));
+update_user_meta( $user_a, '_tutor_completed_lesson_id_' . $lesson_dropoff, time() ); // How Tutor LMS 4 marks a lesson complete.
 
 // The dashboard is a JS-driven shell, so verify the shell renders and assert
 // the drop-off numbers through the data layer (served to JS via REST).
@@ -367,7 +362,7 @@ $range   = \TutorLMS_Analytics\Date_Range::last_days( 30 );
 $content = $service->get_section( 'content', (int) $course_dropoff, $range );
 $dropoff_lessons = $content['content_gaps']['highest_dropoff_lessons'] ?? array();
 
-tla_assert( ! empty( $dropoff_lessons ), "Drop-off data exists with comment_approved = '1'." );
+tla_assert( ! empty( $dropoff_lessons ), "Drop-off data exists." );
 $found_drop = false;
 foreach ( $dropoff_lessons as $row ) {
 	if ( abs( (float) $row['drop_pct'] - 50.0 ) < 0.1 && 1 === (int) $row['drop_count'] ) {
@@ -375,6 +370,6 @@ foreach ( $dropoff_lessons as $row ) {
 		break;
 	}
 }
-tla_assert( $found_drop, "Drop-off calculates 50% / 1 person with comment_approved = '1'." );
+tla_assert( $found_drop, "Drop-off calculates 50% / 1 person." );
 
 echo "\n🎉 All comprehensive integration tests passed successfully!\n";

@@ -111,8 +111,8 @@ class Sentiment_Settings {
 			$status  = is_wp_error( $failed ) ? array( 'error' => $failed->get_error_message() ) : (array) get_option( Sentiment::STATUS, array() );
 			$message = '' !== ( $status['error'] ?? '' )
 				? array( 'error', $status['error'] )
-				/* translators: %d: number of reviews. */
-				: array( 'success', sprintf( __( 'วิเคราะห์แล้ว %d รีวิว', 'tutorlms-analytics' ), (int) ( $status['done'] ?? 0 ) ) );
+				/* translators: %d: number of reviews and survey answers. */
+				: array( 'success', sprintf( __( 'วิเคราะห์แล้ว %d ข้อความ', 'tutorlms-analytics' ), (int) ( $status['done'] ?? 0 ) ) );
 		} else {
 			$result  = $sentiment->predict( Sentiment::SAMPLE );
 			$message = is_wp_error( $result )

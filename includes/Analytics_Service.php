@@ -17,7 +17,7 @@ class Analytics_Service {
 	public const GLOBAL_SECTIONS = array( 'overview', 'courses', 'sentiment', 'monetization', 'community' );
 
 	/** Sections available on a single-course dashboard. */
-	public const COURSE_SECTIONS = array( 'insights', 'teaching', 'sentiment', 'content', 'assessment', 'community', 'learners', 'action' );
+	public const COURSE_SECTIONS = array( 'insights', 'teaching', 'outcomes', 'survey', 'sentiment', 'content', 'assessment', 'community', 'learners', 'action' );
 
 	public function is_valid_section( int $course_id, string $section ): bool {
 		$valid = $course_id > 0 ? self::COURSE_SECTIONS : self::GLOBAL_SECTIONS;
@@ -61,6 +61,13 @@ class Analytics_Service {
 				return $this->insights_section( $course_id, $range );
 			case 'sentiment':
 				return ( new Sentiment() )->get_summary( $course_id );
+			case 'outcomes':
+				return array(
+					'gain'    => ( new Providers\Learning_Gain_Provider() )->get_learning_gain( $course_id ),
+					'factors' => ( new Providers\Completion_Factor_Provider() )->get_completion_factors( $course_id ),
+				);
+			case 'survey':
+				return ( new Providers\Survey_Provider() )->get_survey( $course_id );
 			case 'teaching':
 				return $this->teaching_section( $course_id, $range );
 			case 'content':
@@ -170,6 +177,7 @@ class Analytics_Service {
 		return array(
 			'content_insights' => $data->get_all_stats( $course_id )['content_insights'] ?? array(),
 			'content_gaps'     => $gap->get_content_gaps( $course_id ),
+			'videos'           => ( new Providers\Video_Provider() )->get_video_stats( $course_id ),
 			'time_analytics'   => $time->get_time_analytics( $course_id ),
 		);
 	}
@@ -182,6 +190,7 @@ class Analytics_Service {
 
 		return array(
 			'quiz_diagnostics' => $quiz->get_quiz_diagnostics( $course_id ),
+			'items'            => ( new Providers\Learning_Gain_Provider() )->get_item_analysis( $course_id ),
 			'quiz_types'       => $qtype->get_question_type_stats( $course_id ),
 			'assignments'      => $assign->get_assignment_stats( $course_id, $range ),
 			'gradebook'        => $grade->get_gradebook_stats( $course_id ),

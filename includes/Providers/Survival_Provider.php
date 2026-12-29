@@ -13,12 +13,10 @@ class Survival_Provider {
 		global $wpdb;
 
 		// 1. Get all published lessons for this course in order
-		$lessons = $wpdb->get_results( $wpdb->prepare( "
-			SELECT ID, post_title 
-			FROM {$wpdb->posts} 
-			WHERE post_type = 'lesson' AND post_parent = %d AND post_status = 'publish'
-			ORDER BY menu_order ASC
-		", $course_id ) );
+		$lessons = array_filter(
+			\TutorLMS_Analytics\Course_Data::contents( $course_id ),
+			static function ( array $item ): bool { return 'lesson' === $item['type']; }
+		);
 
 		if ( empty( $lessons ) ) {
 			return array();
@@ -43,14 +41,7 @@ class Survival_Provider {
 		$current_survivors = $total_enrolled;
 
 		foreach ( $lessons as $lesson ) {
-			// Count how many users completed this specific lesson
-			// Tutor LMS stores this as _tutor_completed_lesson_id_{$lesson_id}
-			$meta_key = '_tutor_completed_lesson_id_' . $lesson->ID;
-			$completed_count = (int) $wpdb->get_var( $wpdb->prepare( "
-				SELECT COUNT(DISTINCT user_id) 
-				FROM {$wpdb->usermeta} 
-				WHERE meta_key = %s
-			", $meta_key ) );
+			$completed_count = \TutorLMS_Analytics\Course_Data::completed_count( $lesson['id'] );
 
 			// Survival prob = (Completed / Initial Enrolled) * 100
 			// (Simplified Kaplan-Meier without right-censoring for this specific use-case)
@@ -59,7 +50,7 @@ class Survival_Provider {
 			// Can't have higher survival than previous step in standard funnel
 			$prob = min( $prob, end( $curve['data'] ) );
 
-			$curve['labels'][] = $lesson->post_title;
+			$curve['labels'][] = $lesson['title'];
 			$curve['data'][]   = round( $prob, 2 );
 		}
 

@@ -18,12 +18,12 @@ class Quiz_Provider {
 			);
 		}
 
-		$where = "q.total_marks > 0";
+		$where = "q.total_marks > 0" . \TutorLMS_Analytics\Course_Data::graded_sql( 'q.quiz_id' );
 		$join  = "LEFT JOIN {$wpdb->postmeta} pm ON q.quiz_id = pm.post_id AND pm.meta_key = '_tutor_quiz_passing_grade'";
 
 		if ( $course_id > 0 ) {
-			$join  .= " INNER JOIN {$wpdb->posts} p ON q.quiz_id = p.ID";
-			$where .= $wpdb->prepare( " AND p.post_parent = %d", $course_id );
+			$join  .= " INNER JOIN {$wpdb->posts} p ON q.quiz_id = p.ID INNER JOIN {$wpdb->posts} t ON t.ID = p.post_parent";
+			$where .= $wpdb->prepare( " AND t.post_parent = %d", $course_id );
 		}
 
 		$stats = $wpdb->get_row( "
@@ -56,11 +56,11 @@ class Quiz_Provider {
 		$table_exists = $wpdb->get_var("SHOW TABLES LIKE '{$table_name}'") === $table_name;
 		if ( ! $table_exists ) return [];
 
-		$where = "q.total_marks > 0";
+		$where = "q.total_marks > 0" . \TutorLMS_Analytics\Course_Data::graded_sql( 'q.quiz_id' );
 		$join  = "";
 		if ( $course_id > 0 ) {
-			$join  = "INNER JOIN {$wpdb->posts} p ON q.quiz_id = p.ID";
-			$where .= $wpdb->prepare( " AND p.post_parent = %d", $course_id );
+			$join  = "INNER JOIN {$wpdb->posts} p ON q.quiz_id = p.ID INNER JOIN {$wpdb->posts} t ON t.ID = p.post_parent";
+			$where .= $wpdb->prepare( " AND t.post_parent = %d", $course_id );
 		}
 
 		$query = "
@@ -113,7 +113,8 @@ class Quiz_Provider {
 		}
 
 		$join = "INNER JOIN {$attempts_table} qa ON qa.attempt_id = a.quiz_attempt_id";
-		$where = '1=1';
+		$where = '1=1' . \TutorLMS_Analytics\Course_Data::graded_sql( 'qa.quiz_id' );
+		$join .= $this->graded_questions_join();
 		if ( $course_id > 0 ) {
 			$join .= " INNER JOIN {$wpdb->posts} qpost ON qpost.ID = qa.quiz_id INNER JOIN {$wpdb->posts} topic ON topic.ID = qpost.post_parent";
 			$where .= $wpdb->prepare( ' AND topic.post_parent = %d', $course_id );
@@ -140,7 +141,7 @@ class Quiz_Provider {
 			$correct = (int) $row['correct_count'];
 			$data[] = array(
 				'question_id'   => (int) $row['question_id'],
-				'title'         => get_the_title( (int) $row['question_id'] ),
+				'title'         => $this->question_title( (int) $row['question_id'] ),
 				'quiz_title'    => get_the_title( (int) $row['quiz_id'] ),
 				'correct_rate'  => $attempts > 0 ? round( ( $correct / $attempts ) * 100, 1 ) : 0.0,
 				'attempts'      => $attempts,
@@ -162,7 +163,8 @@ class Quiz_Provider {
 		}
 
 		$join = "INNER JOIN {$attempts_table} qa ON qa.attempt_id = a.quiz_attempt_id";
-		$where = 'CAST(a.achieved_mark AS DECIMAL(10,2)) <= 0';
+		$where = 'CAST(a.achieved_mark AS DECIMAL(10,2)) <= 0' . \TutorLMS_Analytics\Course_Data::graded_sql( 'qa.quiz_id' );
+		$join .= $this->graded_questions_join();
 		if ( $course_id > 0 ) {
 			$join .= " INNER JOIN {$wpdb->posts} qpost ON qpost.ID = qa.quiz_id INNER JOIN {$wpdb->posts} topic ON topic.ID = qpost.post_parent";
 			$where .= $wpdb->prepare( ' AND topic.post_parent = %d', $course_id );
@@ -183,13 +185,31 @@ class Quiz_Provider {
 			$question_id = (int) $row['question_id'];
 			$data[] = array(
 				'question_id'    => $question_id,
-				'question_title' => get_the_title( $question_id ),
+				'question_title' => $this->question_title( $question_id ),
 				'answer'         => $this->format_given_answer( (string) $row['answer'] ),
 				'selected_count' => (int) $row['selected_count'],
 			);
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Only questions that still exist and have a right answer. What learners typed into open questions
+	 * is personal writing, not a "wrong answer", and must not be listed.
+	 */
+	private function graded_questions_join(): string {
+		$table = \TutorLMS_Analytics\Tutor_Schema::quiz_questions_table();
+		return \TutorLMS_Analytics\Tutor_Schema::table_exists( $table )
+			? " INNER JOIN {$table} question ON question.question_id = a.question_id AND question.question_type NOT IN ('open_ended', 'short_answer')"
+			: '';
+	}
+
+	/** Questions are rows of their own table, not posts. */
+	private function question_title( int $question_id ): string {
+		global $wpdb;
+		$title = $wpdb->get_var( $wpdb->prepare( "SELECT question_title FROM {$wpdb->prefix}tutor_quiz_questions WHERE question_id = %d", $question_id ) );
+		return wp_strip_all_tags( html_entity_decode( (string) $title, ENT_QUOTES, 'UTF-8' ) );
 	}
 
 	/**
@@ -270,7 +290,7 @@ class Quiz_Provider {
 		}
 
 		$join = "LEFT JOIN {$wpdb->postmeta} pm ON q.quiz_id = pm.post_id AND pm.meta_key = '_tutor_quiz_passing_grade'";
-		$where = 'q.total_marks > 0';
+		$where = 'q.total_marks > 0' . \TutorLMS_Analytics\Course_Data::graded_sql( 'q.quiz_id' );
 		if ( $course_id > 0 ) {
 			$join .= " INNER JOIN {$wpdb->posts} qp ON qp.ID = q.quiz_id INNER JOIN {$wpdb->posts} topic ON topic.ID = qp.post_parent";
 			$where .= $wpdb->prepare( ' AND topic.post_parent = %d', $course_id );
@@ -317,7 +337,7 @@ class Quiz_Provider {
 		}
 
 		$join = "LEFT JOIN {$wpdb->postmeta} pm ON q.quiz_id = pm.post_id AND pm.meta_key = '_tutor_quiz_passing_grade'";
-		$where = 'q.total_marks > 0';
+		$where = 'q.total_marks > 0' . \TutorLMS_Analytics\Course_Data::graded_sql( 'q.quiz_id' );
 		if ( $course_id > 0 ) {
 			$join .= " INNER JOIN {$wpdb->posts} qp ON qp.ID = q.quiz_id INNER JOIN {$wpdb->posts} topic ON topic.ID = qp.post_parent";
 			$where .= $wpdb->prepare( ' AND topic.post_parent = %d', $course_id );
@@ -362,11 +382,11 @@ class Quiz_Provider {
 		$table_exists = $wpdb->get_var("SHOW TABLES LIKE '{$table_name}'") === $table_name;
 		if ( ! $table_exists ) return [];
 
-		$where = "q.total_marks > 0";
+		$where = "q.total_marks > 0" . \TutorLMS_Analytics\Course_Data::graded_sql( 'q.quiz_id' );
 		$join  = "LEFT JOIN {$wpdb->postmeta} pm ON q.quiz_id = pm.post_id AND pm.meta_key = '_tutor_quiz_passing_grade'";
 		if ( $course_id > 0 ) {
-			$join  .= " INNER JOIN {$wpdb->posts} p ON q.quiz_id = p.ID";
-			$where .= $wpdb->prepare( " AND p.post_parent = %d", $course_id );
+			$join  .= " INNER JOIN {$wpdb->posts} p ON q.quiz_id = p.ID INNER JOIN {$wpdb->posts} t ON t.ID = p.post_parent";
+			$where .= $wpdb->prepare( " AND t.post_parent = %d", $course_id );
 		}
 
 		$query = "
