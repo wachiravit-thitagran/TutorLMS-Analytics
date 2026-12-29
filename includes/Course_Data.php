@@ -139,13 +139,18 @@ class Course_Data {
 			return array();
 		}
 		$in   = implode( ',', array_map( 'intval', $quiz_ids ) );
+		// Answers are counted first: Tutor LMS has no index on quiz_attempt_id, so joining them row by row takes seconds.
 		$rows = $wpdb->get_results(
-			"SELECT a.attempt_id, a.quiz_id, a.user_id, a.earned_marks, a.total_marks, COUNT(ans.attempt_answer_id) AS answered, COUNT(q.question_id) AS live
+			"SELECT a.attempt_id, a.quiz_id, a.user_id, a.earned_marks, a.total_marks, given.answered, given.live
 			FROM {$wpdb->prefix}tutor_quiz_attempts a
-			LEFT JOIN {$wpdb->prefix}tutor_quiz_attempt_answers ans ON ans.quiz_attempt_id = a.attempt_id
-			LEFT JOIN {$wpdb->prefix}tutor_quiz_questions q ON q.question_id = ans.question_id AND q.quiz_id = a.quiz_id
+			LEFT JOIN (
+				SELECT ans.quiz_attempt_id, COUNT(*) AS answered, COUNT(q.question_id) AS live
+				FROM {$wpdb->prefix}tutor_quiz_attempt_answers ans
+				LEFT JOIN {$wpdb->prefix}tutor_quiz_questions q ON q.question_id = ans.question_id AND q.quiz_id = ans.quiz_id
+				WHERE ans.quiz_id IN ({$in})
+				GROUP BY ans.quiz_attempt_id
+			) given ON given.quiz_attempt_id = a.attempt_id
 			WHERE a.quiz_id IN ({$in}) AND a.user_id > 0 AND a.total_marks > 0 AND a.attempt_status IN ('attempt_ended', 'review_required')
-			GROUP BY a.attempt_id, a.quiz_id, a.user_id, a.earned_marks, a.total_marks
 			ORDER BY a.attempt_id",
 			ARRAY_A
 		);

@@ -741,8 +741,8 @@
 				{ key: 'r', label: 'อำนาจจำแนก', align: 'right', sortable: true, render: function ( r ) { return r.r == null ? '—' : r.r.toFixed( 2 ); } },
 				{ key: 'enough', label: 'ผล', render: function ( r ) {
 					if ( ! r.enough ) { return 'ผู้ตอบยังไม่ถึง 30 คน'; }
-					if ( r.r != null && r.r < 0 ) { return 'ควรตรวจเฉลย: คนเก่งตอบผิดมากกว่า'; }
 					if ( r.correct_rate >= 95 ) { return 'ง่ายมาก แทบทุกคนตอบถูก'; }
+					if ( r.r != null && r.r < 0 ) { return 'ควรตรวจเฉลย: คนเก่งตอบผิดมากกว่า'; }
 					return r.r != null && r.r >= 0.2 ? 'ใช้ได้' : 'ควรปรับปรุง';
 				} }
 			]
