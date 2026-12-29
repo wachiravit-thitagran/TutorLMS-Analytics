@@ -119,6 +119,15 @@ $check( array( 7, 7 ), array( count( $data['answers'] ), $data['open'][0]['pendi
 $json = wp_json_encode( array( $data, $outcomes ), JSON_UNESCAPED_UNICODE );
 $check( false, strpos( $json, 'SECRET LEARNER' ) || strpos( $json, '@example.test' ) || strpos( $json, '<script' ), 'no names, emails or markup in the results' );
 
+// A second survey with too few learners stays hidden, and a stored object is never created.
+$small = $post( 'tutor_quiz', 'แบบสอบถามเพิ่มเติม', $topic, 5 );
+list( $small_open ) = $question( $small, 'คำถามกลุ่มเล็ก', 'open_ended' );
+$attempt( $small, $users[0], $course, array( $small_open => array( 'คำตอบกลุ่มเล็ก', 0 ) ) );
+$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}tutor_quiz_attempt_answers SET given_answer = %s WHERE question_id = %d AND user_id = %d", 'O:8:"stdClass":0:{}', $scale, $users[6] ) );
+Stats_Cache::flush();
+$data = $service->get_section( 'survey', $course, $range );
+$check( array( 7, 6, false ), array( $data['responses'], $data['scales'][0]['n'], strpos( wp_json_encode( $data, JSON_UNESCAPED_UNICODE ), 'กลุ่มเล็ก' ) ), 'small survey hidden, broken answer skipped' );
+
 // Marking an answer.
 do_action( 'rest_api_init', rest_get_server() );
 $answer = $data['answers'][0]['id'];

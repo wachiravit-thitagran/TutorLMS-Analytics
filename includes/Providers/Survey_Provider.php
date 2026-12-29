@@ -29,12 +29,16 @@ class Survey_Provider {
 			}
 		}
 		$attempts = array();
+		$users    = array();
 		foreach ( Course_Data::first_attempts( $quiz_ids ) as $by_user ) {
-			$attempts = array_merge( $attempts, array_column( $by_user, 'attempt_id' ) );
+			$users += $by_user;
+			if ( count( $by_user ) >= Course_Data::MIN_GROUP ) { // Each survey has to be large enough on its own.
+				$attempts = array_merge( $attempts, array_column( $by_user, 'attempt_id' ) );
+			}
 		}
-		$responses = count( $attempts );
+		$responses = count( $users );
 		$base      = array( 'available' => ! empty( $quiz_ids ), 'responses' => $responses, 'min_group' => Course_Data::MIN_GROUP, 'target' => self::ACTION_TARGET );
-		if ( $responses < Course_Data::MIN_GROUP ) {
+		if ( empty( $attempts ) ) {
 			return $base + array( 'hidden' => true, 'scales' => array(), 'open' => array(), 'answers' => array() );
 		}
 
@@ -55,8 +59,10 @@ class Survey_Provider {
 		$scales = array();
 		foreach ( (array) $rows as $row ) {
 			// Tutor LMS stores the chosen option's ID, serialized for multiple choice.
-			$given  = maybe_unserialize( $row['given_answer'] );
-			$rating = $options[ (int) ( is_array( $given ) ? reset( $given ) : $given ) ] ?? 0;
+			$given  = trim( (string) $row['given_answer'] );
+			$given  = is_serialized( $given ) ? @unserialize( $given, array( 'allowed_classes' => false ) ) : $given;
+			$given  = is_array( $given ) ? reset( $given ) : $given;
+			$rating = is_numeric( $given ) ? ( $options[ (int) $given ] ?? 0 ) : 0;
 			if ( $rating > 0 ) {
 				$scales[ (int) $row['question_id'] ]['title']     = wp_strip_all_tags( html_entity_decode( (string) $row['question_title'], ENT_QUOTES, 'UTF-8' ) );
 				$scales[ (int) $row['question_id'] ]['ratings'][] = $rating;
@@ -65,11 +71,16 @@ class Survey_Provider {
 		$everything = array();
 		$questions  = array();
 		foreach ( $scales as $scale ) {
+			if ( count( $scale['ratings'] ) < Course_Data::MIN_GROUP ) {
+				continue;
+			}
 			$questions[] = array( 'title' => $scale['title'] ) + self::summarise( $scale['ratings'] );
 			$everything  = array_merge( $everything, $scale['ratings'] );
 		}
 
 		$answers = array_values( array_filter( $this->open_answers( $quiz_ids ), static function ( array $a ) use ( $attempts ): bool { return in_array( $a['attempt_id'], $attempts, true ); } ) );
+		$written = array_count_values( array_column( $answers, 'question_id' ) ); // One answer per learner: first attempts only.
+		$answers = array_values( array_filter( $answers, static function ( array $a ) use ( $written ): bool { return $written[ $a['question_id'] ] >= Course_Data::MIN_GROUP; } ) );
 		$open    = array();
 		foreach ( $answers as $answer ) {
 			$id = $answer['question_id'];
