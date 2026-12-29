@@ -68,7 +68,7 @@
 - **ข้อแลก:** ตั้งค่าง่ายกว่า แต่แม่นน้อยกว่าแบบที่ใส่คำตัวอย่าง (ด้านล่าง) จุดที่พลาด เช่น "Question is do easy" เข้าหัวข้อ "เข้าใจง่าย" หน้าสถิติจึงบอกว่าอาจผิดได้
 - **ลองแล้วไม่ใช้:** โมเดล zero-shot ที่ตัดสินจากชื่อหัวข้อโดยตรง F1 สูงสุดในชุด B คือ 0.47 (`MoritzLaurer/bge-m3-zeroshot-v2.0`) และ 0.37 (`MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`) การแยกชื่อหัวข้อเป็นคำย่อย และการหักคะแนนเฉลี่ยของหัวข้อ ไม่ช่วยในชุด B
 
-- **เทียบโมเดล embedding อื่น (29 ธ.ค. 2569):** Qwen3-Embedding 0.6B และ 8B (ตัวที่มีอยู่ใน Ollama บน bia-wiki) และ multilingual-e5-large-instruct ไม่มีตัวไหนดีกว่า bge-m3 ในชุด B จึงใช้ bge-m3 ต่อ ตัวเลขและรุ่นของแต่ละโมเดลอยู่ใน `docs/methodology.md` ของ BIA Sentiment API
+- **เทียบโมเดล embedding อื่น (29 ธ.ค. 2569):** Qwen3-Embedding 0.6B, 4B และ 8B (ตัว 8B ที่มีอยู่ใน Ollama บน bia-wiki), multilingual-e5-large-instruct และ snowflake-arctic-embed-l-v2.0 ไม่มีตัวไหนดีกว่า bge-m3 ในชุด B จึงใช้ bge-m3 ต่อ ตัวเลขและรุ่นของแต่ละโมเดลอยู่ใน `docs/methodology.md` ของ BIA Sentiment API
 - **สถานะบน bia-learn:** รุ่น 2.0.27 ยังมี API Key ของ LLM บันทึกไว้ หน้าสถิติจึงแสดงกลุ่มจาก LLM (ข้อ 8) แทนหัวข้อ ตั้งแต่รุ่นถัดไปเลิกใช้ LLM หน้าสถิติจึงใช้หัวข้อที่ตั้งเองเท่านั้น
 
 ### เคยใช้: คลังคำ แล้วเทียบความหมาย (รุ่น 2.0.26)
