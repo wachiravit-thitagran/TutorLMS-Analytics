@@ -128,6 +128,46 @@ $check( ( $counts['ช้า x'] ?? 0 ) >= 1 && isset( $counts['สนุก น
 $check( in_array( 'improve-0', $listed[ array_search( 'ช้ามาก', array_column( $listed, 'text' ), true ) ]['tags'], true ), 'The review carries its group.' );
 $check( get_option( 'tla_stats_cache_version' ) !== $version, 'Saving the dictionary clears cached results.' );
 delete_option( TutorLMS_Analytics\Keywords::OPTION );
+
+// Groups made by the LLM, per course.
+$llm = new TutorLMS_Analytics\Review_Groups();
+if ( ! has_action( TutorLMS_Analytics\Review_Groups::CRON_HOOK ) ) {
+	$llm->register();
+	do_action( 'admin_init' );
+}
+$save = static function ( string $model, string $key = '' ) use ( $port ): void {
+	update_option( TutorLMS_Analytics\Review_Groups::OPTION, array( 'base_url' => "http://127.0.0.1:{$port}/llm/v1", 'api_key' => $key, 'model' => $model ) );
+};
+$llm_requests = static function () use ( $sent ): array {
+	return array_values( array_filter( $sent(), static function ( string $line ): bool { return 0 === strpos( $line, 'LLM ' ); } ) );
+};
+$save( 'psu/one', 'integration-llm-key' );
+$check( false !== wp_next_scheduled( TutorLMS_Analytics\Review_Groups::CRON_HOOK, array( 'saved' ) ), 'Saving the LLM settings queues a run.' );
+$check( array( 'few' ) === $sentiment->get_summary( $course )['group_from'] && array() === $sentiment->get_summary( $course )['keywords'], 'Too few reviews: no groups are made up.' );
+foreach ( array( 'สนุก 6510110002', 'ชอบมาก', 'เข้าใจง่าย', 'โหลดช้าไปหน่อย' ) as $text ) {
+	$review( $text, 4 );
+}
+$check( array( 'words' ) === $sentiment->get_summary( $course )['group_from'], 'The dictionary is used until the LLM has answered.' );
+$llm->run();
+$summary = $sentiment->get_summary( $course );
+$counts  = array_column( $summary['keywords'], 'count', 'name' );
+$check( array( 'llm' ) === $summary['group_from'] && 2 === count( $counts ) && 2 === $counts['ความเร็วของระบบ'], 'The groups come from the LLM.' );
+$check( array( 'improve-0' ) === $summary['reviews'][0]['tags'], 'The review carries its LLM group.' );
+$check( 1 === count( $llm_requests() ) && false === strpos( $llm_requests()[0], '6510110002' ) && false === strpos( $llm_requests()[0], 'Test Learner' ) && false === strpos( $llm_requests()[0], 'Sentiment Test Course' ), 'The LLM gets no student ID, learner name or course title.' );
+$llm->run();
+$check( 1 === count( $llm_requests() ), 'Nothing changed: the LLM is not asked again.' );
+$review( 'ชอบมาก', 5 );
+$llm->run();
+$check( 1 === count( $llm_requests() ) && 1 + $counts['ชมโดยรวม'] === array_column( $sentiment->get_summary( $course )['keywords'], 'count', 'name' )['ชมโดยรวม'], 'A repeated text joins its group without a request.' );
+$save( 'broken/model' );
+$llm->run();
+$check( '' !== get_option( TutorLMS_Analytics\Review_Groups::STATUS )['error'] && array( 'llm' ) === $sentiment->get_summary( $course )['group_from'], 'An unusable answer is reported and the old groups stay.' );
+$save( 'psu/two' );
+$llm->run();
+$check( 3 === count( $llm_requests() ) && false !== strpos( $llm_requests()[2], 'ความเร็วของระบบ' ), 'Another model is asked again, with the current group names.' );
+$check( isset( $sentiment->get_summary( 0 )['keywords'][0] ), 'The all-courses view has groups.' );
+Stats_Cache::flush();
+$mcp = \TutorLMS_Analytics\MCP::get_section( array( 'section' => 'sentiment', 'course_id' => $course ) );
 $check( isset( $mcp['data']['counts'] ) && ! isset( $mcp['data']['reviews'] ), 'The MCP tool returns counts without review text.' );
 wp_set_current_user( 0 );
 $check( rest_do_request( $request )->get_status() >= 401, 'Visitors are refused.' );
@@ -139,6 +179,7 @@ $settings->render_page();
 $html = (string) ob_get_clean();
 $check( false !== strpos( $html, "127.0.0.1:{$port}/sentiment" ) && false === strpos( $html, 'integration-test-key' ), 'The settings page shows the URL and hides the key.' );
 $check( false !== strpos( $html, 'tla-words-praise' ), 'The settings page has the word groups.' );
+$check( false !== strpos( $html, "127.0.0.1:{$port}/llm/v1" ) && false === strpos( $html, 'integration-llm-key' ), 'The settings page hides the LLM key.' );
 
 // --- Cron ------------------------------------------------------------------------
 ( new Sentiment() )->register();
@@ -159,11 +200,13 @@ if ( class_exists( '\TUTOR\Ajax' ) ) {
 }
 \TutorLMS_Analytics\deactivate_plugin();
 $check( false === wp_next_scheduled( Sentiment::CRON_HOOK ) && false === wp_next_scheduled( Sentiment::CRON_HOOK, array( 'review' ) ), 'Deactivation removes every job.' );
+$check( false === wp_next_scheduled( TutorLMS_Analytics\Review_Groups::CRON_HOOK ) && false === wp_next_scheduled( TutorLMS_Analytics\Review_Groups::CRON_HOOK, array( 'saved' ) ), 'Deactivation removes the LLM jobs.' );
 
 // --- Uninstall ---------------------------------------------------------------------
 define( 'WP_UNINSTALL_PLUGIN', 'tutorlms-analytics/tutorlms-analytics.php' );
 require dirname( __DIR__ ) . '/uninstall.php';
 $check( false === get_option( Sentiment::OPTION ) && '' === get_comment_meta( $good, Sentiment::META_KEY, true ), 'Uninstall removes the key and the results.' );
+$check( false === get_option( TutorLMS_Analytics\Review_Groups::OPTION ) && '' === get_post_meta( $course, TutorLMS_Analytics\Review_Groups::META_KEY, true ), 'Uninstall removes the LLM key and the groups.' );
 
 wp_delete_post( $course, true );
 echo "\n🎉 Sentiment integration tests passed!\n";

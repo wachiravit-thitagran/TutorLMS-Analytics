@@ -211,14 +211,60 @@ class Sentiment {
 		}
 		$courses = array();
 		$list    = array();
-		$groups  = array(); // Keyed "praise-0": the dictionary groups with the number of reviews using them.
-		foreach ( Keywords::text() as $side => $dictionary ) {
-			foreach ( Keywords::parse( $dictionary ) as $i => $group ) {
-				$groups[ $side . '-' . $i ] = $group + array( 'side' => $side, 'count' => 0 );
+		$reviews = $this->reviews( $course_id );
+
+		// Each course has its own groups from the LLM, or the shared dictionary until it has any.
+		// Groups of the same name count together when several courses are shown.
+		$texts = array();
+		foreach ( $reviews as $review ) {
+			if ( '' !== $review['text'] ) {
+				$texts[ $review['course_id'] ][ Review_Groups::text_key( $review['text'] ) ] = true;
+			}
+		}
+		$groups     = array(); // By key, e.g. "praise-0": side, name and number of reviews.
+		$dictionary = array(); // By the same key: the words to look for.
+		$by_text    = array(); // Course => text key => group keys.
+		$sources    = array();
+		$key_of     = static function ( string $side, string $name ) use ( &$groups ): string {
+			$next = 0;
+			foreach ( $groups as $key => $group ) {
+				if ( $side === $group['side'] ) {
+					if ( mb_strtolower( $name ) === mb_strtolower( $group['name'] ) ) {
+						return $key;
+					}
+					++$next;
+				}
+			}
+			$groups[ "{$side}-{$next}" ] = array( 'key' => "{$side}-{$next}", 'side' => $side, 'name' => $name, 'count' => 0 );
+			return "{$side}-{$next}";
+		};
+		foreach ( $texts as $id => $keys ) {
+			$by_text[ $id ] = array();
+			$stored         = Review_Groups::stored( $id );
+			if ( Review_Groups::is_configured() && count( $keys ) < Review_Groups::MIN_TEXTS ) {
+				$sources['few'] = true;
+			} elseif ( null !== $stored ) {
+				$sources['llm'] = true;
+				foreach ( $stored['groups'] as $group ) {
+					$key = $key_of( $group['side'], $group['name'] );
+					foreach ( $group['texts'] as $text_key ) {
+						$by_text[ $id ][ $text_key ][] = $key;
+					}
+				}
+			} else {
+				unset( $by_text[ $id ] );
+				if ( ! isset( $sources['words'] ) ) {
+					$sources['words'] = true;
+					foreach ( Keywords::text() as $side => $lines ) {
+						foreach ( Keywords::parse( $lines ) as $group ) {
+							$dictionary[ $key_of( $side, $group['name'] ) ] = $group;
+						}
+					}
+				}
 			}
 		}
 
-		foreach ( $this->reviews( $course_id ) as $review ) {
+		foreach ( $reviews as $review ) {
 			$id = $review['course_id'];
 			if ( ! isset( $courses[ $id ] ) ) {
 				$courses[ $id ] = array( 'id' => $id, 'title' => html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' ), 'pending' => 0 ) + $empty;
@@ -227,12 +273,13 @@ class Sentiment {
 				++$no_text;
 				continue;
 			}
-			$tags = array();
-			foreach ( $groups as $key => $group ) {
-				if ( Keywords::matches( $review['text'], $group ) ) {
-					$tags[] = $key;
-					++$groups[ $key ]['count'];
-				}
+			if ( isset( $by_text[ $id ] ) ) {
+				$tags = $by_text[ $id ][ Review_Groups::text_key( $review['text'] ) ] ?? array();
+			} else {
+				$tags = array_keys( array_filter( $dictionary, static function ( array $group ) use ( $review ): bool { return Keywords::matches( $review['text'], $group ); } ) );
+			}
+			foreach ( $tags as $key ) {
+				++$groups[ $key ]['count'];
 			}
 			$label = $review['label'];
 			if ( null === $label ) {
@@ -281,13 +328,8 @@ class Sentiment {
 			'by_star'    => $stars,
 			'by_month'   => $months,
 			'courses'    => array_values( $courses ),
-			'keywords'   => array_map(
-				static function ( string $key, array $group ): array {
-					return array( 'key' => $key, 'side' => $group['side'], 'name' => $group['name'], 'count' => $group['count'] );
-				},
-				array_keys( $groups ),
-				$groups
-			),
+			'keywords'   => array_values( $groups ),
+			'group_from' => array_keys( $sources ), // "llm", "words" and "few" (too few reviews to group).
 			'reviews'    => $list,
 		);
 	}
@@ -299,7 +341,7 @@ class Sentiment {
 	 *
 	 * @return array<int,array{id:int,course_id:int,date:string,text:string,rating:float,label:?string}>
 	 */
-	private function reviews( int $course_id = 0 ): array {
+	public function reviews( int $course_id = 0 ): array {
 		global $wpdb;
 
 		$where = "c.comment_type = 'tutor_course_rating' AND c.comment_approved IN ('approved', '1')";

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace TutorLMS_Analytics;
 
 /**
- * Settings page for the Sentiment API: base URL, API key, connection test and run-now.
+ * Settings page for the Sentiment API and the LLM that groups reviews: base URL, API key, connection test and run-now.
  */
 class Sentiment_Settings {
 
@@ -46,8 +46,16 @@ class Sentiment_Settings {
 	 * @return array{base_url:string,api_key:string}
 	 */
 	public function sanitize( $input ): array {
-		$input = is_array( $input ) ? $input : array();
-		$saved = (array) get_option( Sentiment::OPTION, array() );
+		return self::clean_connection( is_array( $input ) ? $input : array(), Sentiment::OPTION );
+	}
+
+	/**
+	 * Base URL and API key of either API, checked against what is saved in $option.
+	 *
+	 * @return array{base_url:string,api_key:string}
+	 */
+	public static function clean_connection( array $input, string $option ): array {
+		$saved = (array) get_option( $option, array() );
 		$clean = array(
 			'base_url' => (string) ( $saved['base_url'] ?? '' ),
 			'api_key'  => (string) ( $saved['api_key'] ?? '' ),
@@ -62,7 +70,7 @@ class Sentiment_Settings {
 		if ( '' === $url ) {
 			$clean['base_url'] = '';
 		} elseif ( ! $allowed || isset( $parts['user'] ) || isset( $parts['query'] ) || isset( $parts['fragment'] ) ) {
-			add_settings_error( Sentiment::OPTION, 'base_url', __( 'API Base URL ต้องขึ้นต้นด้วย https:// และไม่มี ? หรือ # ระบบยังใช้ค่าเดิม', 'tutorlms-analytics' ) );
+			add_settings_error( $option, 'base_url', __( 'API Base URL ต้องขึ้นต้นด้วย https:// และไม่มี ? หรือ # ระบบยังใช้ค่าเดิม', 'tutorlms-analytics' ) );
 		} else {
 			$clean['base_url'] = esc_url_raw( $url );
 		}
@@ -71,7 +79,7 @@ class Sentiment_Settings {
 		if ( '' !== $clean['api_key'] && (string) ( $saved['base_url'] ?? '' ) !== $clean['base_url'] ) {
 			$clean['api_key'] = '';
 			if ( '' === trim( (string) ( $input['api_key'] ?? '' ) ) ) {
-				add_settings_error( Sentiment::OPTION, 'api_key', __( 'เปลี่ยน API Base URL แล้ว กรุณาใส่ API Key ใหม่', 'tutorlms-analytics' ), 'warning' );
+				add_settings_error( $option, 'api_key', __( 'เปลี่ยน API Base URL แล้ว กรุณาใส่ API Key ใหม่', 'tutorlms-analytics' ), 'warning' );
 			}
 		}
 
@@ -83,7 +91,7 @@ class Sentiment_Settings {
 			if ( preg_match( '/^[\x21-\x7E]{1,512}$/', $key ) ) {
 				$clean['api_key'] = $key;
 			} else {
-				add_settings_error( Sentiment::OPTION, 'api_key', __( 'API Key มีอักขระที่ใช้ไม่ได้ จึงไม่ได้บันทึก', 'tutorlms-analytics' ) );
+				add_settings_error( $option, 'api_key', __( 'API Key มีอักขระที่ใช้ไม่ได้ จึงไม่ได้บันทึก', 'tutorlms-analytics' ) );
 			}
 		}
 		return $clean;
@@ -99,7 +107,22 @@ class Sentiment_Settings {
 		check_admin_referer( self::ACTION );
 
 		$sentiment = new Sentiment();
-		if ( ! Sentiment::is_configured() ) {
+		if ( isset( $_POST['llm_test'] ) || isset( $_POST['llm_run'] ) ) {
+			if ( ! Review_Groups::is_configured() ) {
+				$message = array( 'error', __( 'กรุณาบันทึก API Base URL และ API Key ของ LLM ก่อน', 'tutorlms-analytics' ) );
+			} elseif ( isset( $_POST['llm_run'] ) ) {
+				Review_Groups::queue( 'all' );
+				spawn_cron();
+				$message = array( 'success', __( 'กำลังจัดกลุ่มใหม่อยู่เบื้องหลัง ผลจะขึ้นในสถานะด้านล่างเมื่อเสร็จ', 'tutorlms-analytics' ) );
+			} else {
+				$started = microtime( true );
+				$result  = ( new Review_Groups() )->ask( Review_Groups::SAMPLE, array(), 45 );
+				$message = is_wp_error( $result )
+					? array( 'error', $result->get_error_message() )
+					/* translators: 1: seconds, 2: group names. */
+					: array( 'success', sprintf( __( 'เชื่อมต่อ LLM สำเร็จ ใช้เวลา %1$s วินาที กลุ่มที่ได้จากข้อความตัวอย่าง: %2$s', 'tutorlms-analytics' ), number_format( microtime( true ) - $started, 1 ), implode( ', ', array_column( $result, 'name' ) ) ) );
+			}
+		} elseif ( ! Sentiment::is_configured() ) {
 			$message = array( 'error', __( 'กรุณาบันทึก API Base URL และ API Key ก่อน', 'tutorlms-analytics' ) );
 		} elseif ( isset( $_POST['run'] ) || isset( $_POST['run_all'] ) ) {
 			$failed  = null;

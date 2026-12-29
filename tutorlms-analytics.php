@@ -83,6 +83,7 @@ function init() {
 	( new Sentiment_Settings() )->register();
 	( new Weekly_Report() )->register();
 	( new Keywords() )->register();
+	( new Review_Groups() )->register();
 
 	// Invalidate cached stats when the underlying data changes so the dashboard
 	// stays fresh without waiting for the transient TTL.
@@ -158,6 +159,7 @@ register_deactivation_hook( __FILE__, __NAMESPACE__ . '\\deactivate_plugin' );
 function deactivate_plugin() {
 	wp_unschedule_hook( Sentiment::CRON_HOOK ); // Every event, whatever its arguments.
 	wp_unschedule_hook( Weekly_Report::CRON_HOOK );
+	wp_unschedule_hook( Review_Groups::CRON_HOOK );
 }
 
 /**

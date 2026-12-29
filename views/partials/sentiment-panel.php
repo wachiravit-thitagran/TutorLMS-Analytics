@@ -42,9 +42,9 @@ $tla_sentiment_status = (array) get_option( \TutorLMS_Analytics\Sentiment::STATU
 				</div>
 				<div id="tla-sentiment-words"></div>
 				<p class="tla-card-desc">
-					<?php esc_html_e( 'ป้ายจัดกลุ่มจากคำที่พบในข้อความ กดป้ายเพื่อดูรีวิวในกลุ่มนั้น รีวิวหนึ่งอยู่ได้หลายกลุ่ม', 'tutorlms-analytics' ); ?>
+					<span id="tla-sentiment-words-note"></span>
 					<?php if ( current_user_can( 'manage_options' ) ) : ?>
-						<a class="tla-link" href="<?php echo esc_url( admin_url( 'admin.php?page=tutorlms-analytics-sentiment#tla-words-praise' ) ); ?>"><?php esc_html_e( 'แก้คลังคำ', 'tutorlms-analytics' ); ?></a>
+						<a class="tla-link" href="<?php echo esc_url( admin_url( 'admin.php?page=tutorlms-analytics-sentiment#tla-llm' ) ); ?>"><?php esc_html_e( 'ตั้งค่าการจัดกลุ่ม', 'tutorlms-analytics' ); ?></a>
 					<?php endif; ?>
 				</p>
 				<div class="tla-filter-tabs" id="tla-sentiment-filter" role="group" aria-label="<?php esc_attr_e( 'กรองรีวิว', 'tutorlms-analytics' ); ?>"></div>
