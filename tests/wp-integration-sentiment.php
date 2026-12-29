@@ -127,6 +127,39 @@ list( $counts, $listed ) = $words();
 $check( ( $counts['ช้า x'] ?? 0 ) >= 1 && isset( $counts['สนุก น่าสนใจ'] ), 'An edited dictionary is used, without HTML, and an empty side keeps the built-in one.' );
 $check( in_array( 'improve-0', $listed[ array_search( 'ช้ามาก', array_column( $listed, 'text' ), true ) ]['tags'], true ), 'The review carries its group.' );
 $check( get_option( 'tla_stats_cache_version' ) !== $version, 'Saving the dictionary clears cached results.' );
+// A review with none of the words joins a group by meaning, through the same API.
+( new TutorLMS_Analytics\Group_Matches() )->register();
+wp_clear_scheduled_hook( Sentiment::CRON_HOOK, array( 'review' ) );
+update_option( TutorLMS_Analytics\Keywords::OPTION, array( 'praise' => 'ชม: ดี', 'improve' => 'ช้า: ช้ามาก' ) );
+$check( false !== wp_next_scheduled( Sentiment::CRON_HOOK, array( 'review' ) ), 'Saving the groups queues a run.' );
+$spins   = $review( 'หน้าเว็บหมุนไม่หยุด 6510110003', 2 );
+$unclear = $review( 'เรียนอยู่ที่บ้าน', 4 );
+$grouped = static function () use ( $sent ): array {
+	return array_values( array_filter( $sent(), static function ( string $line ): bool { return 0 === strpos( $line, 'GROUP ' ); } ) );
+};
+$before  = count( $grouped() );
+$sentiment->run();
+$summary = $sentiment->get_summary( $course );
+$tags    = array_column( $summary['reviews'], 'tags', 'text' );
+$check( array( 'praise-0' ) === $tags['หน้าเว็บหมุนไม่หยุด'] && array() === $tags['เรียนอยู่ที่บ้าน'] && in_array( 'meaning', $summary['group_from'], true ), 'A review without the words joins the group the API names.' );
+$request_line = $grouped()[ $before ];
+$check( false === strpos( $request_line, 'ช้ามาก' ) && false === strpos( $request_line, '6510110003' ), 'Only reviews without the words are sent, and no student ID.' );
+$check( array( 'improve-0' ) === $tags['ช้ามาก'], 'A review with the words does not need the API.' );
+$asked = count( $grouped() );
+$sentiment->run();
+$check( count( $grouped() ) === $asked, 'A stored answer, also "no group", is not asked again.' );
+$log_entry = get_option( TutorLMS_Analytics\Group_Matches::LOG )[0];
+$check( $course === $log_entry['course'] && 1 === $log_entry['matched'] && '' === $log_entry['error'] && false === strpos( (string) wp_json_encode( $log_entry, JSON_UNESCAPED_UNICODE ), 'หมุน' ), 'The call log keeps counts, not text.' );
+touch( $log . '.down' );
+update_option( TutorLMS_Analytics\Keywords::OPTION, array( 'praise' => 'ชม: ดี', 'improve' => 'ช้า: ช้ามาก, อืด' ) );
+$check( array() === array_column( $sentiment->get_summary( $course )['reviews'], 'tags', 'text' )['หน้าเว็บหมุนไม่หยุด'], 'Edited groups drop the old answers.' );
+$sentiment->run();
+unlink( $log . '.down' );
+$check( '' !== get_option( TutorLMS_Analytics\Group_Matches::LOG )[0]['error'] && '' !== get_option( Sentiment::STATUS )['error'], 'A failing API is reported.' );
+$sentiment->run();
+$check( array( 'praise-0' ) === array_column( $sentiment->get_summary( $course )['reviews'], 'tags', 'text' )['หน้าเว็บหมุนไม่หยุด'], 'The next run catches up.' );
+wp_delete_comment( $spins, true );
+wp_delete_comment( $unclear, true );
 delete_option( TutorLMS_Analytics\Keywords::OPTION );
 
 // Groups made by the LLM, per course.
@@ -179,6 +212,7 @@ $settings->render_page();
 $html = (string) ob_get_clean();
 $check( false !== strpos( $html, "127.0.0.1:{$port}/sentiment" ) && false === strpos( $html, 'integration-test-key' ), 'The settings page shows the URL and hides the key.' );
 $check( false !== strpos( $html, 'tla-words-praise' ), 'The settings page has the word groups.' );
+$check( false !== strpos( $html, 'ประวัติการเรียกใช้ API จัดกลุ่ม' ) && false === strpos( $html, 'หมุน' ), 'The settings page has the call log without review text.' );
 $check( false !== strpos( $html, "127.0.0.1:{$port}/llm/v1" ) && false === strpos( $html, 'integration-llm-key' ), 'The settings page hides the LLM key.' );
 
 // --- Cron ------------------------------------------------------------------------
@@ -207,6 +241,7 @@ define( 'WP_UNINSTALL_PLUGIN', 'tutorlms-analytics/tutorlms-analytics.php' );
 require dirname( __DIR__ ) . '/uninstall.php';
 $check( false === get_option( Sentiment::OPTION ) && '' === get_comment_meta( $good, Sentiment::META_KEY, true ), 'Uninstall removes the key and the results.' );
 $check( false === get_option( TutorLMS_Analytics\Review_Groups::OPTION ) && '' === get_post_meta( $course, TutorLMS_Analytics\Review_Groups::META_KEY, true ), 'Uninstall removes the LLM key and the groups.' );
+$check( false === get_option( TutorLMS_Analytics\Group_Matches::LOG ) && '' === get_post_meta( $course, TutorLMS_Analytics\Group_Matches::META_KEY, true ), 'Uninstall removes the group answers and the call log.' );
 
 wp_delete_post( $course, true );
 echo "\n🎉 Sentiment integration tests passed!\n";

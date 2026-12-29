@@ -141,7 +141,8 @@ class Sentiment {
 		$started = time();
 		$done    = 0;
 		$error   = '';
-		foreach ( $this->reviews() as $review ) {
+		$reviews = $this->reviews();
+		foreach ( $reviews as $review ) {
 			if ( '' === $review['text'] || null !== $review['label'] ) {
 				continue;
 			}
@@ -171,8 +172,12 @@ class Sentiment {
 			update_user_meta( $answer['user_id'], Providers\Survey_Provider::SENTIMENT_KEY . $answer['id'], $result + array( 'hash' => md5( $answer['text'] ) ) );
 			++$done;
 		}
+		$grouped = 0;
+		if ( '' === $error && ! Review_Groups::is_configured() ) { // The LLM, when set up, makes the groups instead.
+			list( 'done' => $grouped, 'error' => $error ) = ( new Group_Matches() )->run( $reviews );
+		}
 		update_option( self::STATUS, array( 'time' => time(), 'done' => $done, 'error' => $error ), false );
-		if ( $done > 0 ) {
+		if ( $done + $grouped > 0 ) {
 			Stats_Cache::flush();
 		}
 	}
@@ -188,6 +193,7 @@ class Sentiment {
 			return $test;
 		}
 		delete_metadata( 'comment', 0, self::META_KEY, '', true );
+		delete_metadata( 'post', 0, Group_Matches::META_KEY, '', true );
 		foreach ( ( new Providers\Survey_Provider() )->open_answers() as $answer ) {
 			delete_user_meta( $answer['user_id'], Providers\Survey_Provider::SENTIMENT_KEY . $answer['id'] );
 		}
@@ -224,6 +230,7 @@ class Sentiment {
 		$groups     = array(); // By key, e.g. "praise-0": side, name and number of reviews.
 		$dictionary = array(); // By the same key: the words to look for.
 		$by_text    = array(); // Course => text key => group keys.
+		$by_meaning = array(); // Course => text key => side and name of each group, for texts without any of the words.
 		$sources    = array();
 		$key_of     = static function ( string $side, string $name ) use ( &$groups ): string {
 			$next = 0;
@@ -253,6 +260,7 @@ class Sentiment {
 				}
 			} else {
 				unset( $by_text[ $id ] );
+				$by_meaning[ $id ] = Group_Matches::stored( $id );
 				if ( ! isset( $sources['words'] ) ) {
 					$sources['words'] = true;
 					foreach ( Keywords::text() as $side => $lines ) {
@@ -277,6 +285,12 @@ class Sentiment {
 				$tags = $by_text[ $id ][ Review_Groups::text_key( $review['text'] ) ] ?? array();
 			} else {
 				$tags = array_keys( array_filter( $dictionary, static function ( array $group ) use ( $review ): bool { return Keywords::matches( $review['text'], $group ); } ) );
+				if ( empty( $tags ) ) {
+					foreach ( $by_meaning[ $id ][ Review_Groups::text_key( $review['text'] ) ] ?? array() as $group ) {
+						$tags[]             = $key_of( $group[0], $group[1] );
+						$sources['meaning'] = true;
+					}
+				}
 			}
 			foreach ( $tags as $key ) {
 				++$groups[ $key ]['count'];
@@ -329,7 +343,7 @@ class Sentiment {
 			'by_month'   => $months,
 			'courses'    => array_values( $courses ),
 			'keywords'   => array_values( $groups ),
-			'group_from' => array_keys( $sources ), // "llm", "words" and "few" (too few reviews to group).
+			'group_from' => array_keys( $sources ), // "llm", "words", "meaning" (compared by the API) and "few" (too few reviews to group).
 			'reviews'    => $list,
 		);
 	}

@@ -83,6 +83,7 @@ function init() {
 	( new Sentiment_Settings() )->register();
 	( new Weekly_Report() )->register();
 	( new Keywords() )->register();
+	( new Group_Matches() )->register();
 	( new Review_Groups() )->register();
 
 	// Invalidate cached stats when the underlying data changes so the dashboard

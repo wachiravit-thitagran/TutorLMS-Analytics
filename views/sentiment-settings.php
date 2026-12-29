@@ -93,6 +93,61 @@ $option = \TutorLMS_Analytics\Sentiment::OPTION;
 		<p class="description"><?php esc_html_e( 'ใช้ "วิเคราะห์ใหม่ทั้งหมด" หลังเปลี่ยนโมเดลที่ API เพื่อไม่ให้ผลจากสองโมเดลปนกัน', 'tutorlms-analytics' ); ?></p>
 	</form>
 
+	<h2 id="tla-groups"><?php esc_html_e( 'กลุ่มรีวิว', 'tutorlms-analytics' ); ?></h2>
+	<p><?php esc_html_e( 'ตั้งกลุ่มเองพร้อมคำหรือวลีตัวอย่าง แล้วระบบจัดรีวิวเข้ากลุ่มให้ รีวิวที่มีคำตรงกันเข้ากลุ่มทันที รีวิวที่ไม่มีคำใดตรงเลย ระบบส่งให้ API ด้านบนเทียบความหมายกับตัวอย่าง', 'tutorlms-analytics' ); ?></p>
+	<form method="post" action="options.php">
+		<?php
+		settings_fields( \TutorLMS_Analytics\Keywords::GROUP );
+		$tla_words = \TutorLMS_Analytics\Keywords::text();
+		?>
+		<table class="form-table" role="presentation">
+			<?php foreach ( array( 'praise' => __( 'ชื่นชม', 'tutorlms-analytics' ), 'improve' => __( 'ควรปรับปรุง', 'tutorlms-analytics' ) ) as $tla_side => $tla_label ) : ?>
+				<tr>
+					<th scope="row"><label for="tla-words-<?php echo esc_attr( $tla_side ); ?>"><?php echo esc_html( $tla_label ); ?></label></th>
+					<td><textarea class="large-text" rows="10" id="tla-words-<?php echo esc_attr( $tla_side ); ?>" name="<?php echo esc_attr( \TutorLMS_Analytics\Keywords::OPTION . '[' . $tla_side . ']' ); ?>" aria-describedby="tla-words-help"><?php echo esc_textarea( $tla_words[ $tla_side ] ); ?></textarea></td>
+				</tr>
+			<?php endforeach; ?>
+		</table>
+		<p class="description" id="tla-words-help">
+			<?php esc_html_e( 'บรรทัดละ 1 กลุ่ม เขียนเป็น "ชื่อกลุ่ม: คำ, คำ, คำ"', 'tutorlms-analytics' ); ?><br>
+			<?php esc_html_e( 'ใส่ - หน้าคำที่ไม่ต้องการให้นับ เช่น กลุ่มที่มีคำว่า "ยาก" ใส่ -อยาก เพราะ "อยาก" มีคำว่า "ยาก" อยู่ข้างใน', 'tutorlms-analytics' ); ?><br>
+			<?php esc_html_e( 'คำที่มี "ไม่" นำหน้าจะไม่นับ เช่น "ไม่สนุก" ไม่เข้ากลุ่ม "สนุก" ถ้าต้องการนับให้ใส่ "ไม่สนุก" เป็นอีกคำหนึ่ง', 'tutorlms-analytics' ); ?><br>
+			<?php esc_html_e( 'ใส่วลีที่ผู้เรียนน่าจะเขียนจริงหลายแบบ เช่น "วิดีโอค้าง, เข้าระบบไม่ได้" ช่วยให้เทียบความหมายแม่นขึ้น', 'tutorlms-analytics' ); ?><br>
+			<?php esc_html_e( 'ลบข้อความทั้งช่องแล้วบันทึก เพื่อกลับไปใช้คลังคำเริ่มต้น', 'tutorlms-analytics' ); ?>
+		</p>
+		<?php submit_button( __( 'บันทึกกลุ่ม', 'tutorlms-analytics' ) ); ?>
+	</form>
+	<?php $tla_group_log = array_filter( (array) get_option( \TutorLMS_Analytics\Group_Matches::LOG, array() ), 'is_array' ); ?>
+	<details>
+		<summary><?php esc_html_e( 'ประวัติการเรียกใช้ API จัดกลุ่ม', 'tutorlms-analytics' ); ?></summary>
+		<p class="description"><?php esc_html_e( 'เก็บ 50 ครั้งล่าสุด เก็บเฉพาะจำนวน ไม่เก็บข้อความรีวิวและชื่อผู้เรียน', 'tutorlms-analytics' ); ?></p>
+		<?php if ( empty( $tla_group_log ) ) : ?>
+			<p><?php esc_html_e( 'ยังไม่มีการเรียกใช้', 'tutorlms-analytics' ); ?></p>
+		<?php else : ?>
+			<table class="widefat striped">
+				<thead>
+					<tr>
+						<?php foreach ( array( __( 'เวลา', 'tutorlms-analytics' ), __( 'คอร์ส', 'tutorlms-analytics' ), __( 'ข้อความที่ส่ง', 'tutorlms-analytics' ), __( 'เข้ากลุ่มได้', 'tutorlms-analytics' ), __( 'วินาที', 'tutorlms-analytics' ), __( 'ผล', 'tutorlms-analytics' ) ) as $tla_head ) : ?>
+							<th scope="col"><?php echo esc_html( $tla_head ); ?></th>
+						<?php endforeach; ?>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ( $tla_group_log as $tla_call ) : ?>
+						<tr>
+							<td><?php echo esc_html( (string) wp_date( 'j M Y H:i', (int) $tla_call['time'] ) ); ?></td>
+							<td><?php echo esc_html( html_entity_decode( get_the_title( (int) $tla_call['course'] ), ENT_QUOTES, 'UTF-8' ) ); ?></td>
+							<td><?php echo (int) $tla_call['texts']; ?></td>
+							<td><?php echo (int) $tla_call['matched']; ?></td>
+							<td><?php echo esc_html( number_format( (float) $tla_call['seconds'], 1 ) ); ?></td>
+							<td><?php echo esc_html( '' === $tla_call['error'] ? __( 'สำเร็จ', 'tutorlms-analytics' ) : $tla_call['error'] ); ?></td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+		<?php endif; ?>
+	</details>
+
 	<?php
 	$tla_llm        = \TutorLMS_Analytics\Review_Groups::config();
 	$tla_llm_option = \TutorLMS_Analytics\Review_Groups::OPTION;
@@ -100,8 +155,8 @@ $option = \TutorLMS_Analytics\Sentiment::OPTION;
 	$tla_llm_url    = defined( 'TUTORLMS_ANALYTICS_LLM_URL' );
 	$tla_llm_key    = defined( 'TUTORLMS_ANALYTICS_LLM_KEY' );
 	?>
-	<h2 id="tla-llm"><?php esc_html_e( 'จัดกลุ่มรีวิวรายคอร์สด้วย AI', 'tutorlms-analytics' ); ?></h2>
-	<p><?php esc_html_e( 'AI อ่านรีวิวของแต่ละคอร์ส ตั้งกลุ่ม "ชื่นชม" และ "ควรปรับปรุง" ให้เอง แล้วแสดงเป็นป้ายในหน้าสถิติ ระบบส่งเฉพาะข้อความรีวิวที่ตัดอีเมล ลิงก์ และเลขยาวออกแล้ว ไม่ส่งชื่อผู้เรียนและชื่อคอร์ส', 'tutorlms-analytics' ); ?></p>
+	<h2 id="tla-llm"><?php esc_html_e( 'ทางเลือก: ให้ AI ตั้งกลุ่มเอง', 'tutorlms-analytics' ); ?></h2>
+	<p><?php esc_html_e( 'AI อ่านรีวิวของแต่ละคอร์ส ตั้งกลุ่ม "ชื่นชม" และ "ควรปรับปรุง" ให้เอง แล้วแสดงเป็นป้ายในหน้าสถิติ ระบบส่งเฉพาะข้อความรีวิวที่ตัดอีเมล ลิงก์ และเลขยาวออกแล้ว ไม่ส่งชื่อผู้เรียนและชื่อคอร์ส เมื่อใส่ API Key แล้ว ระบบใช้กลุ่มจาก AI แทนกลุ่มที่ตั้งเอง', 'tutorlms-analytics' ); ?></p>
 	<form method="post" action="options.php">
 		<?php settings_fields( \TutorLMS_Analytics\Review_Groups::GROUP ); ?>
 		<table class="form-table" role="presentation">
@@ -133,7 +188,7 @@ $option = \TutorLMS_Analytics\Sentiment::OPTION;
 						} elseif ( '' !== $tla_llm['api_key'] ) {
 							esc_html_e( 'บันทึก API Key ไว้แล้ว เว้นว่างไว้ถ้าไม่ต้องการเปลี่ยน', 'tutorlms-analytics' );
 						} else {
-							esc_html_e( 'ยังไม่ได้ตั้งค่า API Key ระหว่างนี้ป้ายใช้คลังคำด้านล่าง', 'tutorlms-analytics' );
+							esc_html_e( 'ยังไม่ได้ตั้งค่า API Key ระหว่างนี้ป้ายใช้กลุ่มที่ตั้งเองด้านบน', 'tutorlms-analytics' );
 						}
 						?>
 					</p>
@@ -166,29 +221,5 @@ $option = \TutorLMS_Analytics\Sentiment::OPTION;
 		<?php submit_button( __( 'ทดสอบ AI', 'tutorlms-analytics' ), 'secondary', 'llm_test', false ); ?>
 		<?php submit_button( __( 'ตั้งกลุ่มใหม่ทั้งหมด', 'tutorlms-analytics' ), 'secondary', 'llm_run', false ); ?>
 		<p class="description"><?php esc_html_e( '"ตั้งกลุ่มใหม่ทั้งหมด" ไม่ใช้ชื่อกลุ่มเดิม ชื่อกลุ่มจึงอาจเปลี่ยน', 'tutorlms-analytics' ); ?></p>
-	</form>
-
-	<h2><?php esc_html_e( 'คลังคำสำรอง', 'tutorlms-analytics' ); ?></h2>
-	<p><?php esc_html_e( 'ใช้จัดกลุ่มรีวิวเมื่อยังไม่ได้ตั้งค่า AI หรือ AI ยังไม่มีผลของคอร์สนั้น คำที่ความหมายเดียวกันให้อยู่กลุ่มเดียวกัน', 'tutorlms-analytics' ); ?></p>
-	<form method="post" action="options.php">
-		<?php
-		settings_fields( \TutorLMS_Analytics\Keywords::GROUP );
-		$tla_words = \TutorLMS_Analytics\Keywords::text();
-		?>
-		<table class="form-table" role="presentation">
-			<?php foreach ( array( 'praise' => __( 'ชื่นชม', 'tutorlms-analytics' ), 'improve' => __( 'ควรปรับปรุง', 'tutorlms-analytics' ) ) as $tla_side => $tla_label ) : ?>
-				<tr>
-					<th scope="row"><label for="tla-words-<?php echo esc_attr( $tla_side ); ?>"><?php echo esc_html( $tla_label ); ?></label></th>
-					<td><textarea class="large-text" rows="10" id="tla-words-<?php echo esc_attr( $tla_side ); ?>" name="<?php echo esc_attr( \TutorLMS_Analytics\Keywords::OPTION . '[' . $tla_side . ']' ); ?>" aria-describedby="tla-words-help"><?php echo esc_textarea( $tla_words[ $tla_side ] ); ?></textarea></td>
-				</tr>
-			<?php endforeach; ?>
-		</table>
-		<p class="description" id="tla-words-help">
-			<?php esc_html_e( 'บรรทัดละ 1 กลุ่ม เขียนเป็น "ชื่อกลุ่ม: คำ, คำ, คำ"', 'tutorlms-analytics' ); ?><br>
-			<?php esc_html_e( 'ใส่ - หน้าคำที่ไม่ต้องการให้นับ เช่น กลุ่มที่มีคำว่า "ยาก" ใส่ -อยาก เพราะ "อยาก" มีคำว่า "ยาก" อยู่ข้างใน', 'tutorlms-analytics' ); ?><br>
-			<?php esc_html_e( 'คำที่มี "ไม่" นำหน้าจะไม่นับ เช่น "ไม่สนุก" ไม่เข้ากลุ่ม "สนุก" ถ้าต้องการนับให้ใส่ "ไม่สนุก" เป็นอีกคำหนึ่ง', 'tutorlms-analytics' ); ?><br>
-			<?php esc_html_e( 'ลบข้อความทั้งช่องแล้วบันทึก เพื่อกลับไปใช้คลังคำเริ่มต้น', 'tutorlms-analytics' ); ?>
-		</p>
-		<?php submit_button( __( 'บันทึกคลังคำ', 'tutorlms-analytics' ) ); ?>
 	</form>
 </div>

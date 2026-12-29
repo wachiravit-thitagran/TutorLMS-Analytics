@@ -10,6 +10,8 @@ delete_option( 'tutorlms_analytics_sentiment' );
 delete_option( 'tutorlms_analytics_sentiment_status' );
 delete_option( 'tutorlms_analytics_weekly' );
 delete_option( 'tutorlms_analytics_keywords' );
+delete_option( 'tutorlms_analytics_group_log' );
+delete_metadata( 'post', 0, '_tla_group_matches', '', true );
 delete_option( 'tutorlms_analytics_llm' );
 delete_option( 'tutorlms_analytics_llm_status' );
 delete_metadata( 'post', 0, '_tla_review_groups', '', true );
