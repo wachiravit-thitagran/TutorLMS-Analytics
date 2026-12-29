@@ -69,13 +69,12 @@ function init() {
 	// Before the Tutor LMS check: updates must keep flowing even while Tutor LMS is
 	// missing or temporarily deactivated.
 	init_updater();
+	remove_llm_leftovers();
 
 	if ( ! function_exists( 'tutor_utils' ) ) {
 		add_action( 'admin_notices', __NAMESPACE__ . '\\missing_tutor_notice' );
 		return;
 	}
-
-	remove_llm_leftovers();
 
 	( new Admin_Menu() )->register();
 	( new REST_API() )->register();
@@ -161,6 +160,7 @@ register_deactivation_hook( __FILE__, __NAMESPACE__ . '\\deactivate_plugin' );
 function deactivate_plugin() {
 	wp_unschedule_hook( Sentiment::CRON_HOOK ); // Every event, whatever its arguments.
 	wp_unschedule_hook( Weekly_Report::CRON_HOOK );
+	wp_unschedule_hook( 'tutorlms_analytics_llm_run' ); // Removed LLM grouping.
 }
 
 /**

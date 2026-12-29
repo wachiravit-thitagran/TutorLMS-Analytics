@@ -12,6 +12,9 @@ delete_option( 'tutorlms_analytics_weekly' );
 delete_option( 'tutorlms_analytics_keywords' );
 delete_option( 'tutorlms_analytics_group_log' );
 delete_metadata( 'post', 0, '_tla_group_matches', '', true );
+delete_option( 'tutorlms_analytics_llm' ); // Removed LLM grouping, in case the site never loaded 2.0.28.
+delete_option( 'tutorlms_analytics_llm_status' );
+delete_metadata( 'post', 0, '_tla_review_groups', '', true );
 delete_metadata( 'comment', 0, '_tla_sentiment', '', true );
 
 global $wpdb;
