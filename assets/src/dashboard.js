@@ -681,13 +681,7 @@
 				)
 			} );
 		}
-		var from = d.group_from || [], has = function ( source ) { return from.indexOf( source ) !== -1; };
-		document.getElementById( 'tla-sentiment-words-note' ).textContent = [
-			has( 'llm' ) ? 'AI ตั้งกลุ่มจากรีวิวของแต่ละคอร์สและอาจผิดได้' : '',
-			has( 'topics' ) ? ( has( 'llm' ) ? 'คอร์สที่ AI ยังไม่ได้จัดกลุ่มใช้หัวข้อที่ตั้งไว้' : 'ระบบจัดรีวิวเข้าหัวข้อจากความหมายและอาจผิดได้' ) : '',
-			has( 'few' ) ? ( courseHost ? 'คอร์สที่มีรีวิวน้อยเกินไปยังไม่จัดกลุ่ม' : 'รีวิวของคอร์สนี้ยังน้อยเกินไปที่จะจัดกลุ่ม' ) : '',
-			has( 'llm' ) || has( 'topics' ) ? 'กดป้ายเพื่อดูรีวิวในกลุ่มนั้น รีวิวหนึ่งอยู่ได้หลายกลุ่ม' : ''
-		].filter( Boolean ).join( ' · ' );
+		document.getElementById( 'tla-sentiment-words-note' ).textContent = 'ระบบจัดรีวิวเข้าหัวข้อจากความหมายและอาจผิดได้ · กดป้ายเพื่อดูรีวิวในหัวข้อนั้น รีวิวหนึ่งอยู่ได้หลายหัวข้อ';
 		var words = document.getElementById( 'tla-sentiment-words' );
 		clear( words );
 		[ [ 'praise', 'ชื่นชม' ], [ 'improve', 'ควรปรับปรุง' ] ].forEach( function ( side ) {

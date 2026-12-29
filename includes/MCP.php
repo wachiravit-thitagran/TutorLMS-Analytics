@@ -65,9 +65,6 @@ final class MCP {
 		if ( is_array( $data ) && in_array( $data['section'] ?? '', array( 'sentiment', 'survey' ), true ) ) {
 			// What learners wrote stays inside the site: this tool's output goes to an AI client.
 			unset( $data['data']['reviews'], $data['data']['answers'] );
-			if ( in_array( 'llm', $data['data']['group_from'] ?? array(), true ) ) {
-				unset( $data['data']['keywords'] ); // An LLM worded these group names from what learners wrote.
-			}
 		}
 		return $data;
 	}

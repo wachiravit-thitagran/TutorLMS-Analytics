@@ -173,7 +173,7 @@ class Sentiment {
 			++$done;
 		}
 		$grouped = 0;
-		if ( '' === $error && ! Review_Groups::is_configured() ) { // The LLM, when set up, makes the groups instead.
+		if ( '' === $error ) {
 			list( 'done' => $grouped, 'error' => $error ) = ( new Group_Matches() )->run( $reviews );
 		}
 		update_option( self::STATUS, array( 'time' => time(), 'done' => $done, 'error' => $error ), false );
@@ -219,55 +219,16 @@ class Sentiment {
 		$list    = array();
 		$reviews = $this->reviews( $course_id );
 
-		// Each course has its own groups from the LLM, or the shared topics until it has any.
-		// Groups of the same name count together when several courses are shown.
-		$texts = array();
-		foreach ( $reviews as $review ) {
-			if ( '' !== $review['text'] ) {
-				$texts[ $review['course_id'] ][ Review_Groups::text_key( $review['text'] ) ] = true;
+		// The administrator's topics, in their order. A topic counts its reviews across every course shown.
+		$groups = array(); // By key, e.g. "praise-0": side, name and number of reviews.
+		$key_of = array(); // Side => lowercase name => key.
+		foreach ( Topics::all() as $side => $names ) {
+			foreach ( array_values( $names ) as $i => $name ) {
+				$groups[ "{$side}-{$i}" ]                  = array( 'key' => "{$side}-{$i}", 'side' => $side, 'name' => $name, 'count' => 0 );
+				$key_of[ $side ][ mb_strtolower( $name ) ] = "{$side}-{$i}";
 			}
 		}
-		$groups     = array(); // By key, e.g. "praise-0": side, name and number of reviews.
-		$by_text    = array(); // Course => text key => group keys.
-		$by_topic   = array(); // Course => text key => side and name of each topic.
-		$sources    = array();
-		$key_of     = static function ( string $side, string $name ) use ( &$groups ): string {
-			$next = 0;
-			foreach ( $groups as $key => $group ) {
-				if ( $side === $group['side'] ) {
-					if ( mb_strtolower( $name ) === mb_strtolower( $group['name'] ) ) {
-						return $key;
-					}
-					++$next;
-				}
-			}
-			$groups[ "{$side}-{$next}" ] = array( 'key' => "{$side}-{$next}", 'side' => $side, 'name' => $name, 'count' => 0 );
-			return "{$side}-{$next}";
-		};
-		foreach ( $texts as $id => $keys ) {
-			$by_text[ $id ] = array();
-			$stored         = Review_Groups::stored( $id );
-			if ( Review_Groups::is_configured() && count( $keys ) < Review_Groups::MIN_TEXTS ) {
-				$sources['few'] = true;
-			} elseif ( null !== $stored ) {
-				$sources['llm'] = true;
-				foreach ( $stored['groups'] as $group ) {
-					$key = $key_of( $group['side'], $group['name'] );
-					foreach ( $group['texts'] as $text_key ) {
-						$by_text[ $id ][ $text_key ][] = $key;
-					}
-				}
-			} else {
-				unset( $by_text[ $id ] );
-				$by_topic[ $id ] = Group_Matches::stored( $id );
-				$sources['topics'] = true;
-				foreach ( Topics::all() as $side => $names ) {
-					foreach ( $names as $name ) {
-						$key_of( $side, $name );
-					}
-				}
-			}
-		}
+		$by_topic = array(); // Course => text key => side and name of each topic.
 
 		foreach ( $reviews as $review ) {
 			$id = $review['course_id'];
@@ -278,12 +239,11 @@ class Sentiment {
 				++$no_text;
 				continue;
 			}
-			if ( isset( $by_text[ $id ] ) ) {
-				$tags = $by_text[ $id ][ Review_Groups::text_key( $review['text'] ) ] ?? array();
-			} else {
-				$tags = array();
-				foreach ( $by_topic[ $id ][ Review_Groups::text_key( $review['text'] ) ] ?? array() as $topic ) {
-					$tags[] = $key_of( $topic[0], $topic[1] );
+			$by_topic[ $id ] = $by_topic[ $id ] ?? Group_Matches::stored( $id );
+			$tags            = array();
+			foreach ( $by_topic[ $id ][ Group_Matches::text_key( $review['text'] ) ] ?? array() as $topic ) {
+				if ( isset( $key_of[ $topic[0] ][ mb_strtolower( $topic[1] ) ] ) ) {
+					$tags[] = $key_of[ $topic[0] ][ mb_strtolower( $topic[1] ) ];
 				}
 			}
 			foreach ( $tags as $key ) {
@@ -337,7 +297,6 @@ class Sentiment {
 			'by_month'   => $months,
 			'courses'    => array_values( $courses ),
 			'keywords'   => array_values( $groups ),
-			'group_from' => array_keys( $sources ), // "llm", "topics" (set by the administrator) and "few" (too few reviews to group).
 			'reviews'    => $list,
 		);
 	}

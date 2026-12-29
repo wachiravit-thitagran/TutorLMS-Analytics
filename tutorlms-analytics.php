@@ -75,6 +75,8 @@ function init() {
 		return;
 	}
 
+	remove_llm_leftovers();
+
 	( new Admin_Menu() )->register();
 	( new REST_API() )->register();
 	MCP::register();
@@ -84,7 +86,6 @@ function init() {
 	( new Weekly_Report() )->register();
 	( new Topics() )->register();
 	( new Group_Matches() )->register();
-	( new Review_Groups() )->register();
 
 	// Invalidate cached stats when the underlying data changes so the dashboard
 	// stays fresh without waiting for the transient TTL.
@@ -160,7 +161,19 @@ register_deactivation_hook( __FILE__, __NAMESPACE__ . '\\deactivate_plugin' );
 function deactivate_plugin() {
 	wp_unschedule_hook( Sentiment::CRON_HOOK ); // Every event, whatever its arguments.
 	wp_unschedule_hook( Weekly_Report::CRON_HOOK );
-	wp_unschedule_hook( Review_Groups::CRON_HOOK );
+}
+
+/**
+ * Delete what the removed LLM grouping (2.0.27 and earlier) stored: its API key, status, groups and job.
+ */
+function remove_llm_leftovers() { // ponytail: drop once every site runs 2.0.28 or later.
+	if ( false === get_option( 'tutorlms_analytics_llm' ) && false === get_option( 'tutorlms_analytics_llm_status' ) ) {
+		return;
+	}
+	delete_option( 'tutorlms_analytics_llm' );
+	delete_option( 'tutorlms_analytics_llm_status' );
+	delete_metadata( 'post', 0, '_tla_review_groups', '', true );
+	wp_unschedule_hook( 'tutorlms_analytics_llm_run' );
 }
 
 /**

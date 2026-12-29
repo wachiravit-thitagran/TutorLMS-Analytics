@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace TutorLMS_Analytics;
 
 /**
- * Settings page for the Sentiment API and the LLM that groups reviews: base URL, API key, connection test and run-now.
+ * Settings page for the Sentiment API: base URL, API key, connection test and run-now.
  */
 class Sentiment_Settings {
 
@@ -107,22 +107,7 @@ class Sentiment_Settings {
 		check_admin_referer( self::ACTION );
 
 		$sentiment = new Sentiment();
-		if ( isset( $_POST['llm_test'] ) || isset( $_POST['llm_run'] ) ) {
-			if ( ! Review_Groups::is_configured() ) {
-				$message = array( 'error', __( 'กรุณาบันทึก API Base URL และ API Key ของ LLM ก่อน', 'tutorlms-analytics' ) );
-			} elseif ( isset( $_POST['llm_run'] ) ) {
-				Review_Groups::queue( 'all' );
-				spawn_cron();
-				$message = array( 'success', __( 'กำลังจัดกลุ่มใหม่อยู่เบื้องหลัง ผลจะขึ้นในสถานะด้านล่างเมื่อเสร็จ', 'tutorlms-analytics' ) );
-			} else {
-				$started = microtime( true );
-				$result  = ( new Review_Groups() )->ask( Review_Groups::SAMPLE, array(), 45 );
-				$message = is_wp_error( $result )
-					? array( 'error', $result->get_error_message() )
-					/* translators: 1: seconds, 2: group names. */
-					: array( 'success', sprintf( __( 'เชื่อมต่อ LLM สำเร็จ ใช้เวลา %1$s วินาที กลุ่มที่ได้จากข้อความตัวอย่าง: %2$s', 'tutorlms-analytics' ), number_format( microtime( true ) - $started, 1 ), implode( ', ', array_column( $result, 'name' ) ) ) );
-			}
-		} elseif ( ! Sentiment::is_configured() ) {
+		if ( ! Sentiment::is_configured() ) {
 			$message = array( 'error', __( 'กรุณาบันทึก API Base URL และ API Key ก่อน', 'tutorlms-analytics' ) );
 		} elseif ( isset( $_POST['run'] ) || isset( $_POST['run_all'] ) ) {
 			$failed  = null;

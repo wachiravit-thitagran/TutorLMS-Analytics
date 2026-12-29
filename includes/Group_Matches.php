@@ -28,6 +28,13 @@ class Group_Matches {
 	}
 
 	/**
+	 * Same key for texts that differ only in case, e.g. "Good" and "good".
+	 */
+	public static function text_key( string $text ): string {
+		return md5( mb_strtolower( $text ) );
+	}
+
+	/**
 	 * Stored answers belong to one version of the topics.
 	 */
 	private static function signature(): string {
@@ -35,7 +42,7 @@ class Group_Matches {
 	}
 
 	/**
-	 * @return array<string,array<int,array{0:string,1:string}>> Side and name of each topic, by Review_Groups::text_key(). An empty list: asked, no topic fits.
+	 * @return array<string,array<int,array{0:string,1:string}>> Side and name of each topic, by text_key(). An empty list: asked, no topic fits.
 	 */
 	public static function stored( int $course_id ): array {
 		$stored = get_post_meta( $course_id, self::META_KEY, true );
@@ -58,7 +65,7 @@ class Group_Matches {
 		$courses = array();
 		foreach ( $reviews as $review ) {
 			if ( '' !== $review['text'] ) {
-				$courses[ $review['course_id'] ][ Review_Groups::text_key( $review['text'] ) ] = mb_substr( $review['text'], 0, self::MAX_CHARS );
+				$courses[ $review['course_id'] ][ self::text_key( $review['text'] ) ] = mb_substr( $review['text'], 0, self::MAX_CHARS );
 			}
 		}
 
