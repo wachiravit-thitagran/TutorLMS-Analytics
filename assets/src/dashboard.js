@@ -684,10 +684,9 @@
 		var from = d.group_from || [], has = function ( source ) { return from.indexOf( source ) !== -1; };
 		document.getElementById( 'tla-sentiment-words-note' ).textContent = [
 			has( 'llm' ) ? 'AI ตั้งกลุ่มจากรีวิวของแต่ละคอร์สและอาจผิดได้' : '',
-			has( 'words' ) ? ( has( 'llm' ) ? 'คอร์สที่ AI ยังไม่ได้จัดกลุ่มใช้คลังคำ' : 'ป้ายจัดกลุ่มจากคำที่พบในข้อความ' ) : '',
-			has( 'meaning' ) ? 'รีวิวที่ไม่มีคำในคลังจัดกลุ่มจากความหมายและอาจผิดได้' : '',
+			has( 'topics' ) ? ( has( 'llm' ) ? 'คอร์สที่ AI ยังไม่ได้จัดกลุ่มใช้หัวข้อที่ตั้งไว้' : 'ระบบจัดรีวิวเข้าหัวข้อจากความหมายและอาจผิดได้' ) : '',
 			has( 'few' ) ? ( courseHost ? 'คอร์สที่มีรีวิวน้อยเกินไปยังไม่จัดกลุ่ม' : 'รีวิวของคอร์สนี้ยังน้อยเกินไปที่จะจัดกลุ่ม' ) : '',
-			has( 'llm' ) || has( 'words' ) ? 'กดป้ายเพื่อดูรีวิวในกลุ่มนั้น รีวิวหนึ่งอยู่ได้หลายกลุ่ม' : ''
+			has( 'llm' ) || has( 'topics' ) ? 'กดป้ายเพื่อดูรีวิวในกลุ่มนั้น รีวิวหนึ่งอยู่ได้หลายกลุ่ม' : ''
 		].filter( Boolean ).join( ' · ' );
 		var words = document.getElementById( 'tla-sentiment-words' );
 		clear( words );

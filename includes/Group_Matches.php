@@ -4,11 +4,11 @@ declare(strict_types=1);
 namespace TutorLMS_Analytics;
 
 /**
- * Puts reviews that use none of the dictionary's words into the administrator's groups by meaning.
+ * Sorts reviews into the administrator's topics (see Topics) by meaning.
  *
- * The words of each group (see Keywords) are also its examples: our own inference API compares a review
- * with them and returns the groups that mean the same. Results are stored per course; the dashboard only
- * reads them. Only cleaned text is sent, and the call log keeps counts, never text.
+ * Our own inference API gets the review texts and the topic names and returns the topics each text is about.
+ * Results are stored per course; the dashboard only reads them. Only cleaned text is sent, and the call log
+ * keeps counts, never text.
  */
 class Group_Matches {
 
@@ -21,21 +21,21 @@ class Group_Matches {
 	private const MAX_SECONDS = 20;  // No new request is started after this; the next run continues.
 
 	public function register(): void {
-		// New groups or words change every answer.
+		// New topics change every answer.
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $event ) {
-			add_action( $event . Keywords::OPTION, array( new Sentiment(), 'queue' ), 10, 0 );
+			add_action( $event . Topics::OPTION, array( new Sentiment(), 'queue' ), 10, 0 );
 		}
 	}
 
 	/**
-	 * Stored answers belong to one version of the dictionary.
+	 * Stored answers belong to one version of the topics.
 	 */
 	private static function signature(): string {
-		return md5( implode( '|', Keywords::text() ) );
+		return md5( (string) wp_json_encode( Topics::all() ) );
 	}
 
 	/**
-	 * @return array<string,array<int,array{0:string,1:string}>> Side and name of each group, by Review_Groups::text_key(). An empty list: asked, no group fits.
+	 * @return array<string,array<int,array{0:string,1:string}>> Side and name of each topic, by Review_Groups::text_key(). An empty list: asked, no topic fits.
 	 */
 	public static function stored( int $course_id ): array {
 		$stored = get_post_meta( $course_id, self::META_KEY, true );
@@ -43,29 +43,23 @@ class Group_Matches {
 	}
 
 	/**
-	 * Ask about every review text that no dictionary word matches and that has no stored answer.
+	 * Ask about every review text that has no stored answer.
 	 *
 	 * @param array<int,array{course_id:int,text:string}> $reviews From Sentiment::reviews().
 	 * @return array{done:int,error:string}
 	 */
 	public function run( array $reviews ): array {
-		$groups = array();
-		foreach ( Keywords::text() as $side => $lines ) {
-			foreach ( Keywords::parse( $lines ) as $group ) {
-				$groups[] = $group + array( 'side' => $side );
+		$topics = array();
+		foreach ( Topics::all() as $side => $names ) {
+			foreach ( $names as $name ) {
+				$topics[] = array( $side, $name );
 			}
 		}
 		$courses = array();
 		foreach ( $reviews as $review ) {
-			if ( '' === $review['text'] ) {
-				continue;
+			if ( '' !== $review['text'] ) {
+				$courses[ $review['course_id'] ][ Review_Groups::text_key( $review['text'] ) ] = mb_substr( $review['text'], 0, self::MAX_CHARS );
 			}
-			foreach ( $groups as $group ) {
-				if ( Keywords::matches( $review['text'], $group ) ) {
-					continue 2;
-				}
-			}
-			$courses[ $review['course_id'] ][ Review_Groups::text_key( $review['text'] ) ] = mb_substr( $review['text'], 0, self::MAX_CHARS );
 		}
 
 		$started = time();
@@ -79,7 +73,7 @@ class Group_Matches {
 					break 2;
 				}
 				$asked   = microtime( true );
-				$matches = $this->ask( array_values( $batch ), array_column( $groups, 'words' ) );
+				$matches = $this->ask( array_values( $batch ), array_map( static function ( array $topic ): array { return array( $topic[1] ); }, $topics ) );
 				$error   = is_wp_error( $matches ) ? $matches->get_error_message() : '';
 				$log[]   = array(
 					'time'    => time(),
@@ -93,7 +87,7 @@ class Group_Matches {
 					break 2; // Down or misconfigured: the rest would fail too. The next run retries.
 				}
 				foreach ( array_keys( $batch ) as $i => $key ) {
-					$answers[ $key ] = array_map( static function ( int $index ) use ( $groups ): array { return array( $groups[ $index ]['side'], $groups[ $index ]['name'] ); }, $matches[ $i ] );
+					$answers[ $key ] = array_map( static function ( int $index ) use ( $topics ): array { return $topics[ $index ]; }, $matches[ $i ] );
 				}
 				update_post_meta( $course_id, self::META_KEY, wp_slash( array( 'signature' => self::signature(), 'texts' => $answers ) ) );
 				$done += count( $batch );
@@ -107,7 +101,7 @@ class Group_Matches {
 
 	/**
 	 * @param string[]   $texts  Cleaned review texts.
-	 * @param string[][] $groups Example words of each group.
+	 * @param string[][] $groups What each group is about: here one topic name.
 	 * @return int[][]|\WP_Error Group indexes for each text. Error messages never contain the text or the key.
 	 */
 	public function ask( array $texts, array $groups ) {
@@ -129,7 +123,7 @@ class Group_Matches {
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( 413 === $code ) {
-			return new \WP_Error( 'groups_too_large', __( 'จัดรีวิวเข้ากลุ่มไม่ได้: คลังคำยาวเกินที่ API รับได้ กรุณาลดจำนวนคำ', 'tutorlms-analytics' ) );
+			return new \WP_Error( 'groups_too_large', __( 'จัดรีวิวเข้ากลุ่มไม่ได้: ข้อมูลยาวเกินที่ API รับได้ กรุณาลดจำนวนหัวข้อ', 'tutorlms-analytics' ) );
 		}
 		$body    = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 		$matches = is_array( $body ) ? ( $body['matches'] ?? null ) : null;
@@ -139,7 +133,7 @@ class Group_Matches {
 		}
 		if ( ! $valid ) {
 			/* translators: %d: HTTP status code. */
-			return new \WP_Error( 'groups_bad_response', sprintf( __( 'จัดรีวิวเข้ากลุ่มไม่ได้: API ตอบกลับไม่ถูกต้อง (HTTP %d) ตรวจสอบว่า API เป็นรุ่น 0.2.0 ขึ้นไป', 'tutorlms-analytics' ), $code ) );
+			return new \WP_Error( 'groups_bad_response', sprintf( __( 'จัดรีวิวเข้ากลุ่มไม่ได้: API ตอบกลับไม่ถูกต้อง (HTTP %d) ตรวจสอบว่า API เป็นรุ่น 0.3.0 ขึ้นไป', 'tutorlms-analytics' ), $code ) );
 		}
 		return $matches;
 	}

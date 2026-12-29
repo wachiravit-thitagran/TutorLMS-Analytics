@@ -98,7 +98,7 @@ $check( count( $sent() ) === $before, 'A second run sends nothing again.' );
 wp_update_comment( array( 'comment_ID' => $slow, 'comment_content' => 'แก้แล้ว ใช้ได้ดี' ) );
 $check( 1 === $sentiment->get_summary( $course )['pending'], 'An edited review waits for a new result.' );
 $sentiment->run();
-$check( count( $sent() ) === $before + 1 && 2 === $sentiment->get_summary( $course )['counts']['pos'], 'Only the edited review is sent.' );
+$check( count( $sent() ) === $before + 2 && 2 === $sentiment->get_summary( $course )['counts']['pos'], 'Only the edited review is sent, once for each question.' );
 $review( 'ช้ามาก', 2 );
 $sentiment->run();
 
@@ -113,25 +113,22 @@ $response = rest_do_request( $request );
 $check( 200 === $response->get_status() && 'ช้ามาก' === $response->get_data()['data']['reviews'][0]['text'], 'REST returns the reviews worth reading.' );
 $check( false === strpos( (string) wp_json_encode( $response->get_data()['data'] ), 'Test Learner' ), 'REST sentiment data has no learner name.' );
 $mcp = \TutorLMS_Analytics\MCP::get_section( array( 'section' => 'sentiment', 'course_id' => $course ) );
-// Word groups: the built-in dictionary, then an edited one, saved the way the settings form does it.
-( new TutorLMS_Analytics\Keywords() )->register();
+// Topics: the built-in ones, then edited ones, saved the way the settings form does it.
+( new TutorLMS_Analytics\Topics() )->register();
 do_action( 'admin_init' );
-$words = static function () use ( $sentiment, $course ): array {
-	$summary = $sentiment->get_summary( $course );
-	return array( array_column( $summary['keywords'], 'count', 'name' ), $summary['reviews'] );
+$topics = static function () use ( $sentiment, $course ): array {
+	return array_column( $sentiment->get_summary( $course )['keywords'], 'count', 'name' );
 };
-$check( isset( $words()[0]['สนุก น่าสนใจ'], $words()[0]['ระบบมีปัญหา'] ), 'The built-in word groups are there.' );
+$check( isset( $topics()['สนุก น่าสนใจ'], $topics()['ระบบมีปัญหา'] ), 'The built-in topics are there.' );
 $version = get_option( 'tla_stats_cache_version' );
-update_option( TutorLMS_Analytics\Keywords::OPTION, array( 'praise' => '', 'improve' => "ช้า <b>x</b>: ช้ามาก, -ไม่ช้า\nบรรทัดเสีย" ) );
-list( $counts, $listed ) = $words();
-$check( ( $counts['ช้า x'] ?? 0 ) >= 1 && isset( $counts['สนุก น่าสนใจ'] ), 'An edited dictionary is used, without HTML, and an empty side keeps the built-in one.' );
-$check( in_array( 'improve-0', $listed[ array_search( 'ช้ามาก', array_column( $listed, 'text' ), true ) ]['tags'], true ), 'The review carries its group.' );
-$check( get_option( 'tla_stats_cache_version' ) !== $version, 'Saving the dictionary clears cached results.' );
-// A review with none of the words joins a group by meaning, through the same API.
+update_option( TutorLMS_Analytics\Topics::OPTION, array( 'praise' => '', 'improve' => "ช้า <b>x</b>: ช้ามาก, -ไม่ช้า\n\nเสียง" ) );
+$check( isset( $topics()['ช้า x'], $topics()['เสียง'], $topics()['สนุก น่าสนใจ'] ) && ! isset( $topics()['ระบบมีปัญหา'] ), 'Edited topics are used, without HTML and old words, and an empty side keeps the built-in ones.' );
+$check( get_option( 'tla_stats_cache_version' ) !== $version, 'Saving the topics clears cached results.' );
+// The same API sorts the reviews.
 ( new TutorLMS_Analytics\Group_Matches() )->register();
 wp_clear_scheduled_hook( Sentiment::CRON_HOOK, array( 'review' ) );
-update_option( TutorLMS_Analytics\Keywords::OPTION, array( 'praise' => 'ชม: ดี', 'improve' => 'ช้า: ช้ามาก' ) );
-$check( false !== wp_next_scheduled( Sentiment::CRON_HOOK, array( 'review' ) ), 'Saving the groups queues a run.' );
+update_option( TutorLMS_Analytics\Topics::OPTION, array( 'praise' => 'ชม', 'improve' => 'ช้า' ) );
+$check( false !== wp_next_scheduled( Sentiment::CRON_HOOK, array( 'review' ) ), 'Saving the topics queues a run.' );
 $spins   = $review( 'หน้าเว็บหมุนไม่หยุด 6510110003', 2 );
 $unclear = $review( 'เรียนอยู่ที่บ้าน', 4 );
 $grouped = static function () use ( $sent ): array {
@@ -141,18 +138,17 @@ $before  = count( $grouped() );
 $sentiment->run();
 $summary = $sentiment->get_summary( $course );
 $tags    = array_column( $summary['reviews'], 'tags', 'text' );
-$check( array( 'praise-0' ) === $tags['หน้าเว็บหมุนไม่หยุด'] && array() === $tags['เรียนอยู่ที่บ้าน'] && in_array( 'meaning', $summary['group_from'], true ), 'A review without the words joins the group the API names.' );
+$check( array( 'praise-0' ) === $tags['หน้าเว็บหมุนไม่หยุด'] && array() === $tags['เรียนอยู่ที่บ้าน'] && array( 'topics' ) === $summary['group_from'], 'A review joins the topic the API names.' );
 $request_line = $grouped()[ $before ];
-$check( false === strpos( $request_line, 'ช้ามาก' ) && false === strpos( $request_line, '6510110003' ), 'Only reviews without the words are sent, and no student ID.' );
-$check( array( 'improve-0' ) === $tags['ช้ามาก'], 'A review with the words does not need the API.' );
+$check( false !== strpos( $request_line, '[["ชม"],["ช้า"]]' ) && false === strpos( $request_line, '6510110003' ), 'The topic names are sent, and no student ID.' );
 $asked = count( $grouped() );
 $sentiment->run();
 $check( count( $grouped() ) === $asked, 'A stored answer, also "no group", is not asked again.' );
 $log_entry = get_option( TutorLMS_Analytics\Group_Matches::LOG )[0];
 $check( $course === $log_entry['course'] && 1 === $log_entry['matched'] && '' === $log_entry['error'] && false === strpos( (string) wp_json_encode( $log_entry, JSON_UNESCAPED_UNICODE ), 'หมุน' ), 'The call log keeps counts, not text.' );
 touch( $log . '.down' );
-update_option( TutorLMS_Analytics\Keywords::OPTION, array( 'praise' => 'ชม: ดี', 'improve' => 'ช้า: ช้ามาก, อืด' ) );
-$check( array() === array_column( $sentiment->get_summary( $course )['reviews'], 'tags', 'text' )['หน้าเว็บหมุนไม่หยุด'], 'Edited groups drop the old answers.' );
+update_option( TutorLMS_Analytics\Topics::OPTION, array( 'praise' => 'ชม', 'improve' => 'อืด' ) );
+$check( array() === array_column( $sentiment->get_summary( $course )['reviews'], 'tags', 'text' )['หน้าเว็บหมุนไม่หยุด'], 'Edited topics drop the old answers.' );
 $sentiment->run();
 unlink( $log . '.down' );
 $check( '' !== get_option( TutorLMS_Analytics\Group_Matches::LOG )[0]['error'] && '' !== get_option( Sentiment::STATUS )['error'], 'A failing API is reported.' );
@@ -160,7 +156,7 @@ $sentiment->run();
 $check( array( 'praise-0' ) === array_column( $sentiment->get_summary( $course )['reviews'], 'tags', 'text' )['หน้าเว็บหมุนไม่หยุด'], 'The next run catches up.' );
 wp_delete_comment( $spins, true );
 wp_delete_comment( $unclear, true );
-delete_option( TutorLMS_Analytics\Keywords::OPTION );
+delete_option( TutorLMS_Analytics\Topics::OPTION );
 
 // Groups made by the LLM, per course.
 $llm = new TutorLMS_Analytics\Review_Groups();
@@ -180,7 +176,7 @@ $check( array( 'few' ) === $sentiment->get_summary( $course )['group_from'] && a
 foreach ( array( 'สนุก 6510110002', 'ชอบมาก', 'เข้าใจง่าย', 'โหลดช้าไปหน่อย' ) as $text ) {
 	$review( $text, 4 );
 }
-$check( array( 'words' ) === $sentiment->get_summary( $course )['group_from'], 'The dictionary is used until the LLM has answered.' );
+$check( array( 'topics' ) === $sentiment->get_summary( $course )['group_from'], 'The topics are used until the LLM has answered.' );
 $llm->run();
 $summary = $sentiment->get_summary( $course );
 $counts  = array_column( $summary['keywords'], 'count', 'name' );
@@ -211,7 +207,7 @@ ob_start();
 $settings->render_page();
 $html = (string) ob_get_clean();
 $check( false !== strpos( $html, "127.0.0.1:{$port}/sentiment" ) && false === strpos( $html, 'integration-test-key' ), 'The settings page shows the URL and hides the key.' );
-$check( false !== strpos( $html, 'tla-words-praise' ), 'The settings page has the word groups.' );
+$check( false !== strpos( $html, 'tla-topics-praise' ), 'The settings page has the topics.' );
 $check( false !== strpos( $html, 'ประวัติการเรียกใช้ API จัดกลุ่ม' ) && false === strpos( $html, 'หมุน' ), 'The settings page has the call log without review text.' );
 $check( false !== strpos( $html, "127.0.0.1:{$port}/llm/v1" ) && false === strpos( $html, 'integration-llm-key' ), 'The settings page hides the LLM key.' );
 

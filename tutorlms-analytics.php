@@ -82,7 +82,7 @@ function init() {
 	( new Sentiment() )->register();
 	( new Sentiment_Settings() )->register();
 	( new Weekly_Report() )->register();
-	( new Keywords() )->register();
+	( new Topics() )->register();
 	( new Group_Matches() )->register();
 	( new Review_Groups() )->register();
 

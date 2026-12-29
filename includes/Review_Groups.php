@@ -222,7 +222,7 @@ TXT;
 
 		$groups = array();
 		foreach ( $data['groups'] as $group ) {
-			if ( ! is_array( $group ) || ! in_array( $group['side'] ?? null, Keywords::SIDES, true ) || ! is_string( $group['name'] ?? null ) || ! is_array( $group['reviews'] ?? null ) ) {
+			if ( ! is_array( $group ) || ! in_array( $group['side'] ?? null, Topics::SIDES, true ) || ! is_string( $group['name'] ?? null ) || ! is_array( $group['reviews'] ?? null ) ) {
 				continue;
 			}
 			$name    = Sentiment::clean_text( $group['name'] );
@@ -241,7 +241,7 @@ TXT;
 		usort( $groups, static function ( array $a, array $b ): int { return count( $b['reviews'] ) <=> count( $a['reviews'] ); } );
 		$kept   = array();
 		$placed = array();
-		foreach ( Keywords::SIDES as $side ) {
+		foreach ( Topics::SIDES as $side ) {
 			$of_side = array_filter( $groups, static function ( array $group ) use ( $side ): bool { return $side === $group['side']; } );
 			foreach ( array_slice( $of_side, 0, self::MAX_GROUPS ) as $group ) {
 				$kept[] = $group;

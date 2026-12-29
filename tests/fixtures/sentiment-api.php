@@ -34,7 +34,7 @@ if ( 'integration-test-key' !== ( $_SERVER['HTTP_APIKEY'] ?? '' ) ) {
 $body = (string) file_get_contents( 'php://input' );
 $data = json_decode( $body, true );
 if ( $grouping ) {
-	file_put_contents( getenv( 'SENTIMENT_LOG' ), 'GROUP ' . json_encode( $data['texts'], JSON_UNESCAPED_UNICODE ) . "\n", FILE_APPEND );
+	file_put_contents( getenv( 'SENTIMENT_LOG' ), 'GROUP ' . json_encode( $data, JSON_UNESCAPED_UNICODE ) . "\n", FILE_APPEND );
 	if ( file_exists( getenv( 'SENTIMENT_LOG' ) . '.down' ) ) {
 		http_response_code( 500 );
 		exit( '{"detail":"error"}' );

@@ -93,29 +93,26 @@ $option = \TutorLMS_Analytics\Sentiment::OPTION;
 		<p class="description"><?php esc_html_e( 'ใช้ "วิเคราะห์ใหม่ทั้งหมด" หลังเปลี่ยนโมเดลที่ API เพื่อไม่ให้ผลจากสองโมเดลปนกัน', 'tutorlms-analytics' ); ?></p>
 	</form>
 
-	<h2 id="tla-groups"><?php esc_html_e( 'กลุ่มรีวิว', 'tutorlms-analytics' ); ?></h2>
-	<p><?php esc_html_e( 'ตั้งกลุ่มเองพร้อมคำหรือวลีตัวอย่าง แล้วระบบจัดรีวิวเข้ากลุ่มให้ รีวิวที่มีคำตรงกันเข้ากลุ่มทันที รีวิวที่ไม่มีคำใดตรงเลย ระบบส่งให้ API ด้านบนเทียบความหมายกับตัวอย่าง', 'tutorlms-analytics' ); ?></p>
+	<h2 id="tla-groups"><?php esc_html_e( 'หัวข้อรีวิว', 'tutorlms-analytics' ); ?></h2>
+	<p><?php esc_html_e( 'ตั้งแค่ชื่อหัวข้อ แล้วระบบอ่านความหมายของรีวิวและจัดเข้าหัวข้อให้ผ่าน API ด้านบน', 'tutorlms-analytics' ); ?></p>
 	<form method="post" action="options.php">
 		<?php
-		settings_fields( \TutorLMS_Analytics\Keywords::GROUP );
-		$tla_words = \TutorLMS_Analytics\Keywords::text();
+		settings_fields( \TutorLMS_Analytics\Topics::GROUP );
+		$tla_topics = \TutorLMS_Analytics\Topics::all();
 		?>
 		<table class="form-table" role="presentation">
 			<?php foreach ( array( 'praise' => __( 'ชื่นชม', 'tutorlms-analytics' ), 'improve' => __( 'ควรปรับปรุง', 'tutorlms-analytics' ) ) as $tla_side => $tla_label ) : ?>
 				<tr>
-					<th scope="row"><label for="tla-words-<?php echo esc_attr( $tla_side ); ?>"><?php echo esc_html( $tla_label ); ?></label></th>
-					<td><textarea class="large-text" rows="10" id="tla-words-<?php echo esc_attr( $tla_side ); ?>" name="<?php echo esc_attr( \TutorLMS_Analytics\Keywords::OPTION . '[' . $tla_side . ']' ); ?>" aria-describedby="tla-words-help"><?php echo esc_textarea( $tla_words[ $tla_side ] ); ?></textarea></td>
+					<th scope="row"><label for="tla-topics-<?php echo esc_attr( $tla_side ); ?>"><?php echo esc_html( $tla_label ); ?></label></th>
+					<td><textarea class="large-text" rows="10" id="tla-topics-<?php echo esc_attr( $tla_side ); ?>" name="<?php echo esc_attr( \TutorLMS_Analytics\Topics::OPTION . '[' . $tla_side . ']' ); ?>" aria-describedby="tla-topics-help"><?php echo esc_textarea( implode( "\n", $tla_topics[ $tla_side ] ) ); ?></textarea></td>
 				</tr>
 			<?php endforeach; ?>
 		</table>
-		<p class="description" id="tla-words-help">
-			<?php esc_html_e( 'บรรทัดละ 1 กลุ่ม เขียนเป็น "ชื่อกลุ่ม: คำ, คำ, คำ"', 'tutorlms-analytics' ); ?><br>
-			<?php esc_html_e( 'ใส่ - หน้าคำที่ไม่ต้องการให้นับ เช่น กลุ่มที่มีคำว่า "ยาก" ใส่ -อยาก เพราะ "อยาก" มีคำว่า "ยาก" อยู่ข้างใน', 'tutorlms-analytics' ); ?><br>
-			<?php esc_html_e( 'คำที่มี "ไม่" นำหน้าจะไม่นับ เช่น "ไม่สนุก" ไม่เข้ากลุ่ม "สนุก" ถ้าต้องการนับให้ใส่ "ไม่สนุก" เป็นอีกคำหนึ่ง', 'tutorlms-analytics' ); ?><br>
-			<?php esc_html_e( 'ใส่วลีที่ผู้เรียนน่าจะเขียนจริงหลายแบบ เช่น "วิดีโอค้าง, เข้าระบบไม่ได้" ช่วยให้เทียบความหมายแม่นขึ้น', 'tutorlms-analytics' ); ?><br>
-			<?php esc_html_e( 'ลบข้อความทั้งช่องแล้วบันทึก เพื่อกลับไปใช้คลังคำเริ่มต้น', 'tutorlms-analytics' ); ?>
+		<p class="description" id="tla-topics-help">
+			<?php esc_html_e( 'บรรทัดละ 1 หัวข้อ เช่น "ระบบมีปัญหา" ไม่ต้องใส่คำตัวอย่าง ชื่อที่บอกความหมายชัดช่วยให้จัดได้แม่นขึ้น คำชมสั้น ๆ เช่น "Good" เข้าหัวข้อได้เมื่อมีหัวข้อชมรวม ๆ เช่น "ดีมาก"', 'tutorlms-analytics' ); ?><br>
+			<?php esc_html_e( 'ลบข้อความทั้งช่องแล้วบันทึก เพื่อกลับไปใช้หัวข้อเริ่มต้น', 'tutorlms-analytics' ); ?>
 		</p>
-		<?php submit_button( __( 'บันทึกกลุ่ม', 'tutorlms-analytics' ) ); ?>
+		<?php submit_button( __( 'บันทึกหัวข้อ', 'tutorlms-analytics' ) ); ?>
 	</form>
 	<?php $tla_group_log = array_filter( (array) get_option( \TutorLMS_Analytics\Group_Matches::LOG, array() ), 'is_array' ); ?>
 	<details>
