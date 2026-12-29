@@ -534,7 +534,7 @@
 		function textCell( key ) { return function ( r ) { return el( 'span', { text: r[ key ] } ); }; }
 		function rowsFor( f ) {
 			return ( d.reviews || [] ).filter( function ( r ) {
-				return f === 'all' || ( f === 'attention' ? r.attention : ( f === 'pending' ? ! r.label : r.label === f ) );
+				return f === 'all' || ( f === 'pending' ? ! r.label : r.label === f );
 			} );
 		}
 		function show( f ) {
@@ -554,7 +554,7 @@
 			} );
 		}
 		clear( filter );
-		[ [ 'all', 'ทั้งหมด' ], [ 'pos', names.pos ], [ 'neg', names.neg ], [ 'neu', names.neu ], [ 'attention', 'ควรดู' ], [ 'pending', 'รอวิเคราะห์' ] ].forEach( function ( o ) {
+		[ [ 'all', 'ทั้งหมด' ], [ 'pos', names.pos ], [ 'neg', names.neg ], [ 'neu', names.neu ], [ 'pending', 'รอวิเคราะห์' ] ].forEach( function ( o ) {
 			var n = rowsFor( o[0] ).length;
 			if ( o[0] === 'pending' && ! n ) { return; }
 			filter.appendChild( el( 'button', { type: 'button', 'data-filter': o[0], text: o[1] + ' (' + fmtInt( n ) + ')', onclick: function () { show( o[0] ); } } ) );

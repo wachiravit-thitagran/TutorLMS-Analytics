@@ -208,12 +208,11 @@ class Sentiment {
 			}
 			if ( count( $list ) < self::MAX_LISTED ) {
 				$list[] = array(
-					'text'      => mb_strlen( $review['text'] ) > 300 ? mb_substr( $review['text'], 0, 300 ) . '…' : $review['text'],
-					'course'    => $courses[ $id ]['title'],
-					'rating'    => $review['rating'],
-					'label'     => $label,
-					'date'      => substr( $review['date'], 0, 10 ),
-					'attention' => 'neg' === $label || $review['rating'] <= 3,
+					'text'   => mb_strlen( $review['text'] ) > 300 ? mb_substr( $review['text'], 0, 300 ) . '…' : $review['text'],
+					'course' => $courses[ $id ]['title'],
+					'rating' => $review['rating'],
+					'label'  => $label,
+					'date'   => substr( $review['date'], 0, 10 ),
 				);
 			}
 		}

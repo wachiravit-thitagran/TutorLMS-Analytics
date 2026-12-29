@@ -147,7 +147,7 @@ final class SentimentTest extends TestCase {
 		$this->assertSame( array( 'pos' => 1, 'neu' => 1, 'neg' => 1 ), $summary['counts'] );
 		$this->assertSame( 1, $summary['pending'] );
 		$this->assertSame( 1, $summary['no_text'] );
-		$this->assertSame( array( 'ระบบช้า', 'เฉยๆ' ), array_column( array_filter( $summary['reviews'], static function ( array $r ): bool { return $r['attention']; } ), 'text' ) );
+		$this->assertSame( 'neg', array_column( $summary['reviews'], 'label', 'text' )['ระบบช้า'] );
 		$this->assertCount( 4, $summary['reviews'] );
 		$this->assertCount( 12, $summary['by_month'] );
 		$this->assertSame( array( 'pos' => 1, 'neu' => 1, 'neg' => 1 ), $summary['by_month'][ gmdate( 'Y-m' ) ] );
