@@ -82,6 +82,7 @@ function init() {
 	( new Sentiment() )->register();
 	( new Sentiment_Settings() )->register();
 	( new Weekly_Report() )->register();
+	( new Keywords() )->register();
 
 	// Invalidate cached stats when the underlying data changes so the dashboard
 	// stays fresh without waiting for the transient TTL.

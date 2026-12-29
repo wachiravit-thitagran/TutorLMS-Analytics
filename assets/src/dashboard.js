@@ -662,11 +662,11 @@
 		function textCell( key ) { return function ( r ) { return el( 'span', { text: r[ key ] } ); }; }
 		function rowsFor( f ) {
 			return ( d.reviews || [] ).filter( function ( r ) {
-				return f === 'all' || ( f === 'pending' ? ! r.label : r.label === f );
+				return f === 'all' || ( f === 'pending' ? ! r.label : r.label === f || ( r.tags || [] ).indexOf( f ) !== -1 );
 			} );
 		}
 		function show( f ) {
-			Array.prototype.forEach.call( filter.children, function ( b ) { b.setAttribute( 'aria-pressed', String( b.getAttribute( 'data-filter' ) === f ) ); } );
+			Array.prototype.forEach.call( filter.parentNode.querySelectorAll( '[data-filter]' ), function ( b ) { b.setAttribute( 'aria-pressed', String( b.getAttribute( 'data-filter' ) === f ) ); } );
 			dataTable( host, {
 				rows: rowsFor( f ),
 				searchKeys: [ 'text', 'course' ],
@@ -681,6 +681,16 @@
 				)
 			} );
 		}
+		var words = document.getElementById( 'tla-sentiment-words' );
+		clear( words );
+		[ [ 'praise', 'ชื่นชม' ], [ 'improve', 'ควรปรับปรุง' ] ].forEach( function ( side ) {
+			var groups = ( d.keywords || [] ).filter( function ( g ) { return g.side === side[0] && g.count > 0; } ).sort( function ( a, b ) { return b.count - a.count; } );
+			words.appendChild( el( 'div', { class: 'tla-words is-' + side[0], role: 'group', 'aria-label': side[1] }, [ el( 'span', { class: 'tla-words-label', text: side[1] } ) ].concat(
+				groups.length ? groups.map( function ( g ) {
+					return el( 'button', { type: 'button', 'data-filter': g.key, text: g.name + ' (' + fmtInt( g.count ) + ')', onclick: function () { show( this.getAttribute( 'aria-pressed' ) === 'true' ? 'all' : g.key ); } } );
+				} ) : [ el( 'span', { class: 'tla-muted', text: 'ยังไม่พบ' } ) ]
+			) ) );
+		} );
 		clear( filter );
 		[ [ 'all', 'ทั้งหมด' ], [ 'pos', names.pos ], [ 'neg', names.neg ], [ 'neu', names.neu ], [ 'pending', 'รอวิเคราะห์' ] ].forEach( function ( o ) {
 			var n = rowsFor( o[0] ).length;

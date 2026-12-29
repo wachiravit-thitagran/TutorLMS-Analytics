@@ -113,6 +113,21 @@ $response = rest_do_request( $request );
 $check( 200 === $response->get_status() && 'ช้ามาก' === $response->get_data()['data']['reviews'][0]['text'], 'REST returns the reviews worth reading.' );
 $check( false === strpos( (string) wp_json_encode( $response->get_data()['data'] ), 'Test Learner' ), 'REST sentiment data has no learner name.' );
 $mcp = \TutorLMS_Analytics\MCP::get_section( array( 'section' => 'sentiment', 'course_id' => $course ) );
+// Word groups: the built-in dictionary, then an edited one, saved the way the settings form does it.
+( new TutorLMS_Analytics\Keywords() )->register();
+do_action( 'admin_init' );
+$words = static function () use ( $sentiment, $course ): array {
+	$summary = $sentiment->get_summary( $course );
+	return array( array_column( $summary['keywords'], 'count', 'name' ), $summary['reviews'] );
+};
+$check( isset( $words()[0]['สนุก น่าสนใจ'], $words()[0]['ระบบมีปัญหา'] ), 'The built-in word groups are there.' );
+$version = get_option( 'tla_stats_cache_version' );
+update_option( TutorLMS_Analytics\Keywords::OPTION, array( 'praise' => '', 'improve' => "ช้า <b>x</b>: ช้ามาก, -ไม่ช้า\nบรรทัดเสีย" ) );
+list( $counts, $listed ) = $words();
+$check( ( $counts['ช้า x'] ?? 0 ) >= 1 && isset( $counts['สนุก น่าสนใจ'] ), 'An edited dictionary is used, without HTML, and an empty side keeps the built-in one.' );
+$check( in_array( 'improve-0', $listed[ array_search( 'ช้ามาก', array_column( $listed, 'text' ), true ) ]['tags'], true ), 'The review carries its group.' );
+$check( get_option( 'tla_stats_cache_version' ) !== $version, 'Saving the dictionary clears cached results.' );
+delete_option( TutorLMS_Analytics\Keywords::OPTION );
 $check( isset( $mcp['data']['counts'] ) && ! isset( $mcp['data']['reviews'] ), 'The MCP tool returns counts without review text.' );
 wp_set_current_user( 0 );
 $check( rest_do_request( $request )->get_status() >= 401, 'Visitors are refused.' );
@@ -123,6 +138,7 @@ ob_start();
 $settings->render_page();
 $html = (string) ob_get_clean();
 $check( false !== strpos( $html, "127.0.0.1:{$port}/sentiment" ) && false === strpos( $html, 'integration-test-key' ), 'The settings page shows the URL and hides the key.' );
+$check( false !== strpos( $html, 'tla-words-praise' ), 'The settings page has the word groups.' );
 
 // --- Cron ------------------------------------------------------------------------
 ( new Sentiment() )->register();

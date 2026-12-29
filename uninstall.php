@@ -1,6 +1,6 @@
 <?php
 /**
- * Remove the stored API key, sentiment results, survey marks and report settings when the plugin is deleted.
+ * Remove the stored API key, sentiment results, survey marks, word groups and report settings when the plugin is deleted.
  */
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
@@ -9,6 +9,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 delete_option( 'tutorlms_analytics_sentiment' );
 delete_option( 'tutorlms_analytics_sentiment_status' );
 delete_option( 'tutorlms_analytics_weekly' );
+delete_option( 'tutorlms_analytics_keywords' );
 delete_metadata( 'comment', 0, '_tla_sentiment', '', true );
 
 global $wpdb;

@@ -211,6 +211,12 @@ class Sentiment {
 		}
 		$courses = array();
 		$list    = array();
+		$groups  = array(); // Keyed "praise-0": the dictionary groups with the number of reviews using them.
+		foreach ( Keywords::text() as $side => $dictionary ) {
+			foreach ( Keywords::parse( $dictionary ) as $i => $group ) {
+				$groups[ $side . '-' . $i ] = $group + array( 'side' => $side, 'count' => 0 );
+			}
+		}
 
 		foreach ( $this->reviews( $course_id ) as $review ) {
 			$id = $review['course_id'];
@@ -220,6 +226,13 @@ class Sentiment {
 			if ( '' === $review['text'] ) {
 				++$no_text;
 				continue;
+			}
+			$tags = array();
+			foreach ( $groups as $key => $group ) {
+				if ( Keywords::matches( $review['text'], $group ) ) {
+					$tags[] = $key;
+					++$groups[ $key ]['count'];
+				}
 			}
 			$label = $review['label'];
 			if ( null === $label ) {
@@ -240,6 +253,7 @@ class Sentiment {
 					'course' => $courses[ $id ]['title'],
 					'rating' => $review['rating'],
 					'label'  => $label,
+					'tags'   => $tags,
 					'date'   => substr( $review['date'], 0, 10 ),
 				);
 			}
@@ -267,6 +281,13 @@ class Sentiment {
 			'by_star'    => $stars,
 			'by_month'   => $months,
 			'courses'    => array_values( $courses ),
+			'keywords'   => array_map(
+				static function ( string $key, array $group ): array {
+					return array( 'key' => $key, 'side' => $group['side'], 'name' => $group['name'], 'count' => $group['count'] );
+				},
+				array_keys( $groups ),
+				$groups
+			),
 			'reviews'    => $list,
 		);
 	}

@@ -92,4 +92,28 @@ $option = \TutorLMS_Analytics\Sentiment::OPTION;
 		<?php submit_button( __( 'วิเคราะห์ใหม่ทั้งหมด', 'tutorlms-analytics' ), 'secondary', 'run_all', false ); ?>
 		<p class="description"><?php esc_html_e( 'ใช้ "วิเคราะห์ใหม่ทั้งหมด" หลังเปลี่ยนโมเดลที่ API เพื่อไม่ให้ผลจากสองโมเดลปนกัน', 'tutorlms-analytics' ); ?></p>
 	</form>
+
+	<h2><?php esc_html_e( 'คลังคำสำหรับจัดกลุ่มรีวิว', 'tutorlms-analytics' ); ?></h2>
+	<p><?php esc_html_e( 'คำที่ความหมายเดียวกันให้อยู่กลุ่มเดียวกัน หน้าสถิติจะแสดงเป็นป้ายพร้อมจำนวนรีวิว ใช้ได้แม้ยังไม่ได้ตั้งค่า API', 'tutorlms-analytics' ); ?></p>
+	<form method="post" action="options.php">
+		<?php
+		settings_fields( \TutorLMS_Analytics\Keywords::GROUP );
+		$tla_words = \TutorLMS_Analytics\Keywords::text();
+		?>
+		<table class="form-table" role="presentation">
+			<?php foreach ( array( 'praise' => __( 'ชื่นชม', 'tutorlms-analytics' ), 'improve' => __( 'ควรปรับปรุง', 'tutorlms-analytics' ) ) as $tla_side => $tla_label ) : ?>
+				<tr>
+					<th scope="row"><label for="tla-words-<?php echo esc_attr( $tla_side ); ?>"><?php echo esc_html( $tla_label ); ?></label></th>
+					<td><textarea class="large-text" rows="10" id="tla-words-<?php echo esc_attr( $tla_side ); ?>" name="<?php echo esc_attr( \TutorLMS_Analytics\Keywords::OPTION . '[' . $tla_side . ']' ); ?>" aria-describedby="tla-words-help"><?php echo esc_textarea( $tla_words[ $tla_side ] ); ?></textarea></td>
+				</tr>
+			<?php endforeach; ?>
+		</table>
+		<p class="description" id="tla-words-help">
+			<?php esc_html_e( 'บรรทัดละ 1 กลุ่ม เขียนเป็น "ชื่อกลุ่ม: คำ, คำ, คำ"', 'tutorlms-analytics' ); ?><br>
+			<?php esc_html_e( 'ใส่ - หน้าคำที่ไม่ต้องการให้นับ เช่น กลุ่มที่มีคำว่า "ยาก" ใส่ -อยาก เพราะ "อยาก" มีคำว่า "ยาก" อยู่ข้างใน', 'tutorlms-analytics' ); ?><br>
+			<?php esc_html_e( 'คำที่มี "ไม่" นำหน้าจะไม่นับ เช่น "ไม่สนุก" ไม่เข้ากลุ่ม "สนุก" ถ้าต้องการนับให้ใส่ "ไม่สนุก" เป็นอีกคำหนึ่ง', 'tutorlms-analytics' ); ?><br>
+			<?php esc_html_e( 'ลบข้อความทั้งช่องแล้วบันทึก เพื่อกลับไปใช้คลังคำเริ่มต้น', 'tutorlms-analytics' ); ?>
+		</p>
+		<?php submit_button( __( 'บันทึกคลังคำ', 'tutorlms-analytics' ) ); ?>
+	</form>
 </div>
